@@ -1,0 +1,11 @@
+node_modules/
+dist/
+data/
+__pycache__/
+.venv/
+.env
+*.log
+.worktrees/
+
+# Private overrides; config/env.example is the tracked public template.
+.env.*

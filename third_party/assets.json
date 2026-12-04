@@ -1,0 +1,22 @@
+{
+  "schema": 1,
+  "assets": [
+    {
+      "path": "docs/images/workspace-en.png",
+      "sha256": "4db26188237f6f905656f0f838336de0e4cfe1106d70823235f18ab973a6eef9",
+      "generator": "tests/bilingual-browser.mjs",
+      "generatedOn": "2026-12-04",
+      "provenance": "Fresh headless browser capture of this project, isolated conversationApp fixture and synthetic draft; no user data, external product screenshot or live-model claim.",
+      "scope": "Project interface presentation subject to project grants; third-party components retain their rights."
+    },
+    {
+      "path": "docs/images/workspace-zh-CN.png",
+      "sha256": "f7537c8e5a342cbd24d2bbd2ee606e6fdfc8a5d842981f18ce849c9adf724c0b",
+      "generator": "tests/bilingual-browser.mjs",
+      "generatedOn": "2026-12-04",
+      "provenance": "Fresh headless browser capture of this project, isolated conversationApp fixture and synthetic draft; no user data, external product screenshot or live-model claim.",
+      "scope": "Project interface presentation subject to project grants; third-party components retain their rights."
+    }
+  ],
+  "excludedHistoricalAssets": "Historical design/Pen and old documentation PNG files remain privately preserved; provenance is not established, so source export excludes them."
+}

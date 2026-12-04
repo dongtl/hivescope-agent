@@ -1,0 +1,43 @@
+{
+  "name": "hivescope",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.13.0"
+  },
+  "scripts": {
+    "build": "tsc --noEmit && vite build",
+    "start": "node server/main.mjs",
+    "dev": "vite --host 127.0.0.1",
+    "test": "node --test --test-concurrency=1 --test-timeout=180000 --test-reporter=tap tests/*.test.mjs",
+    "benchmark": "node scripts/benchmark.mjs",
+    "verify:harness": "node scripts/verify-harness-capabilities.mjs",
+    "verify:core": "node scripts/verify-core.mjs",
+    "verify:v2": "node scripts/verify-v2.mjs",
+    "check:release": "node scripts/release-check.mjs",
+    "export:source": "node scripts/export-source.mjs",
+    "audit:licenses": "node scripts/audit-licenses.mjs",
+    "test:ui": "node scripts/test-ui.mjs"
+  },
+  "dependencies": {
+    "lucide-react": "^0.468.0",
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0",
+    "stream-json": "3.9.0"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "^4.1.0",
+    "@types/react": "^19.2.0",
+    "@types/react-dom": "^19.2.0",
+    "playwright": "1.65.2",
+    "tailwindcss": "^4.1.0",
+    "typescript": "~5.9.3",
+    "vite": "^7.2.2"
+  },
+  "license": "SEE LICENSE IN LICENSE",
+  "author": {
+    "name": "dongtl",
+    "url": "https://github.com/dongtl"
+  }
+}

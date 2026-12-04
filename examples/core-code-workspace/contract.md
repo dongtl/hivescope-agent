@@ -1,0 +1,1 @@
+Use CommonJS. math-a.cjs exports add(a,b) with arithmetic addition; math-b.cjs exports double(n). Preserve negative and zero behavior. Final delivery contains both modules and a README.md that explains both exports.

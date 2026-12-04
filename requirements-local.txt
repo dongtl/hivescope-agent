@@ -1,0 +1,2 @@
+# Install into the same environment as deepseek-harness.
+pypdf==7.2.0

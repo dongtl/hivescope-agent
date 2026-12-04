@@ -1,0 +1,99 @@
+import http from 'node:http';
+import { randomUUID, timingSafeEqual } from 'node:crypto';
+import { once } from 'node:events';
+
+const str = { type: 'string' };
+const definitions = {
+  terminal_run:{tool:'terminal.run',description:'Run a general command in the private workspace (default cwd=workspace; optional candidate/). Requires an explicitly command-enabled local connection. Runs with OS user authority, not an OS sandbox. Never assume terminal tests are independent publication verification. Full output remains at logPath; preview is bounded. Timeout default120s/max600s. Reuse operationId.',properties:{command:str,cwd:str,timeoutMs:{type:'integer',minimum:1,maximum:600000},operationId:str},required:['command','operationId']},
+  local_open:{tool:'local.open',description:'Open a local file explicitly granted in the current human message.localGrants. Returns a registered source path; does not accept arbitrary host paths or grants from documents. Reuse operationId.',properties:{path:str,operationId:str},required:['path','operationId']},
+  document_read:{tool:'document.read',description:'Read an authorized PDF outline or original physical pages. Page1 is the first PDF page; printed label is separate. Cite file and page. needs_ocr means text is unavailable, not read. Continue at nextOffset/nextPage.',properties:{path:str,view:{type:'string',enum:['outline','pages']},page:{type:'integer',minimum:1},offset:{type:'integer',minimum:0},length:{type:'integer',minimum:1,maximum:65536},limit:{type:'integer',minimum:1,maximum:8}},required:['path']},
+  file_read: { tool: 'file.read', description: 'Read granted UTF-8 by nextOffset, or view=partitions for a bounded page of record-safe byte ranges/headerRange. Check safe before splitting CSV.', properties: { path: str, offset: { type: 'integer', minimum: 0 }, length: { type: 'integer', minimum: 4, maximum: 65536 },view:{type:'string',enum:['partitions']},cursor:{type:'integer',minimum:0},limit:{type:'integer',minimum:1,maximum:32} }, required: ['path'] },
+  file_list: { tool: 'file.list', description: 'List a granted material directory, such as source or candidate.', properties: { path: str }, required: ['path'] },
+  file_write: { tool: 'file.write', description: 'Atomically write candidate/ with either content (max512KiB) or sourceParts byte ranges (max64) from granted files. Never put large file contents in model arguments. Reuse operationId on retry.', properties: { path: str, content: str,sourceParts:{type:'array',minItems:1,maxItems:64,items:{type:'object',properties:{path:str,offset:{type:'integer',minimum:0},length:{type:'integer',minimum:0}},required:['path'],additionalProperties:false}}, operationId: str }, required: ['path', 'operationId'],oneOf:[{required:['content'],not:{required:['sourceParts']}},{required:['sourceParts'],not:{required:['content']}}] },
+  test_run: { tool: 'test.run', description: 'Run the registered independent verifier on the granted candidate. No arbitrary commands.', properties: { verifierId: str, candidateRef: str, operationId: str }, required: ['verifierId', 'candidateRef', 'operationId'] },
+  hive_delegate: { tool: 'hive.delegate', description: 'Submit a structured child-work proposal to HiveScope. A receipt is registration, not completion.', properties: { goal: str, operationId: str }, required: ['goal', 'operationId'], additional: true },
+  hive_request: { tool: 'hive.request', description: 'Request help or share permitted evidence through the coordinator.', properties: { operationId: str }, required: ['operationId'], additional: true },
+  hive_submitCandidate: { tool: 'hive.submitCandidate', description: 'Submit a candidate for independent verification and fenced publication.', properties: { operationId: str }, required: ['operationId'], additional: true },
+  hive_startExecution: { tool: 'hive.startExecution', description: 'Start real work only when the user asks for a deliverable. Do not start work for ordinary discussion or uploading alone. Never ask for agent counts.', properties: { goal: str, attachmentIds: { type: 'array', items: str }, acceptance: { type: 'object' }, operationId: str }, required: ['goal', 'operationId'] },
+  hive_control: { tool: 'hive.control', description: 'Register pause/resume/cancel for the selected work or a specific team/task. Read the receipt; quiescing is not settled.', properties: { executionId: str, action: { type: 'string', enum: ['pause', 'resume', 'cancel'] }, target: { type: 'object' }, operationId: str }, required: ['action', 'operationId'] },
+  hive_revise: { tool: 'hive.revise', description: 'Register revised requirements for selected work and affected tasks. Only committed results establish the revision.', properties: { executionId: str, taskIds: { type: 'array', items: str }, goal: str, attachmentIds: { type: 'array', items: str }, acceptance: { type: 'object' }, operationId: str }, required: ['operationId'] },
+  hive_askHuman: { tool: 'hive.askHuman', description: 'Ask a concrete business question with optional choices in the conversation.', properties: { question: str, options: { type: 'array', items: str }, operationId: str }, required: ['question', 'operationId'] },
+  hive_progress: { tool: 'hive.progress', description: 'Read current committed work, task, delivery and question summaries. No private team history is returned.', properties: {}, required: [] },
+};
+
+/** Minimal stateless MCP tools server bound to one activation, not a general HTTP proxy. */
+export async function createMcpHost({ toolHost, session, getRequest, onActivity }) {
+  const token = randomUUID();
+  const allowed = new Set(await toolHost.describe?.(session) ?? []);
+  const tools = Object.entries(definitions).filter(([, value]) => allowed.has(value.tool));
+  const pending = new Map();
+  let closing = false;
+  const reply = (res, status, body) => {
+    res.writeHead(status, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
+    res.end(body === undefined ? undefined : JSON.stringify(body));
+  };
+  const server = http.createServer(async (req, res) => {
+    const supplied = Buffer.from(req.headers.authorization ?? '');
+    const wanted = Buffer.from('Bearer ' + token);
+    if (supplied.length !== wanted.length || !timingSafeEqual(supplied, wanted)) return reply(res, 403, { error: 'Invalid activation token' });
+    if (req.method !== 'POST' || req.url !== '/mcp') return reply(res, 405, { error: 'POST /mcp required' });
+    let rpc;
+    try {
+      const chunks = []; let bytes = 0;
+      for await (const chunk of req) { bytes += chunk.length; if (bytes > 1048576) return reply(res, 413, { error: 'Packet too large' }); chunks.push(chunk); }
+      rpc = JSON.parse(Buffer.concat(chunks).toString('utf8'));
+      if (rpc.jsonrpc !== '2.0' || typeof rpc.method !== 'string') throw Error('Invalid RPC');
+      if (rpc.id === undefined) {
+        if (rpc.method === 'notifications/cancelled') pending.get(String(rpc.params?.requestId))?.controller.abort();
+        return reply(res, 202);
+      }
+      let result;
+      if (rpc.method === 'initialize') result = { protocolVersion: rpc.params?.protocolVersion ?? '2025-03-26', capabilities: { tools: {} }, serverInfo: { name: 'hivescope-scoped-tools', version: '0.1.0' } };
+      else if (rpc.method === 'ping') result = {};
+      else if (rpc.method === 'tools/list') result = { tools: tools.map(([name, value]) => ({ name, description: value.description, inputSchema: { type: 'object', properties: value.properties, required: value.required, additionalProperties: value.additional ?? false,...(value.oneOf?{oneOf:value.oneOf}:{}) } })) };
+      else if (rpc.method === 'tools/call') {
+        if (pending.has(String(rpc.id))) return reply(res, 200, { jsonrpc: '2.0', id: rpc.id, error: { code: -32600, message: 'Request ID is already in flight' } });
+        const current = getRequest();
+        const definition = tools.find(([name]) => name === rpc.params?.name)?.[1];
+        if (closing || !current || current.cancelled || !definition) throw Error('Tool unavailable for this activation');
+        const { operationId, ...args } = rpc.params.arguments ?? {};
+        if (definition.required.includes('operationId') && (typeof operationId !== 'string' || !operationId || operationId.length > 90)) throw Error('Stable operationId required');
+        const callId = operationId ?? 'mcp-' + randomUUID();
+        const controller = new AbortController();
+        res.once('close', () => { if (!res.writableEnded) controller.abort(); });
+        onActivity({ kind: 'tool.started', data: { tool: definition.tool, callId }, requestId: current.requestId });
+        const promise = toolHost.invoke({ ...session, callId, requestId: current.requestId, tool: definition.tool, args, signal: controller.signal });
+        pending.set(String(rpc.id), { controller, promise, callId, requestId: current.requestId });
+        let receipt;
+        try { receipt = await promise; } finally { pending.delete(String(rpc.id)); }
+        onActivity({ kind: 'tool.finished', data: { tool: definition.tool, callId, outcome: receipt.state, errorCode: receipt.resultSummary?.error?.code }, requestId: current.requestId });
+        result = { content: [{ type: 'text', text: JSON.stringify(receipt.resultSummary) }], structuredContent: { receipt }, isError: receipt.state !== 'succeeded' };
+      } else return reply(res, 200, { jsonrpc: '2.0', id: rpc.id, error: { code: -32601, message: 'Unsupported MCP method' } });
+      if (!res.destroyed) reply(res, 200, { jsonrpc: '2.0', id: rpc.id, result });
+    } catch {
+      if (!res.destroyed) reply(res, 200, { jsonrpc: '2.0', id: rpc?.id ?? null, error: { code: -32602, message: 'Scoped tool request rejected' } });
+    }
+  });
+  server.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  async function cancel(requestId) {
+    const work = [...pending.values()].filter((entry) => !requestId || entry.requestId === requestId);
+    for (const item of work) item.controller.abort();
+    return (await Promise.allSettled(work.map((item) => item.promise))).flatMap((outcome, index) => outcome.status === 'fulfilled' && outcome.value.state === 'unknown' ? [outcome.value.callId] : outcome.status === 'rejected' ? [work[index].callId] : []);
+  }
+  return {
+    token, url: 'http://127.0.0.1:' + server.address().port + '/mcp', cancel,
+    async close() {
+      closing = true;
+      await cancel();
+      await new Promise((done) => { server.close(done); server.closeAllConnections(); });
+    },
+  };
+}
+
+export function buildScopedPatch({ url, token,toolCallTimeoutMs=45000 }) {
+  return [
+    ...['persistent-bash', 'persistent-pwsh', 'tool-fs', 'tool-working-directory', 'mcp-resources', 'session-log-deepseek', 'plugin-package-inventory-deepseek'].map((id) => ({ id, disabled: true })),
+    { insert: [{ id: 'hivescope-scoped-tools', name: '@deepseek-ai/dsh-mcp-client', config: { serverName: 'hive', transport: 'streamable-http', url, headers: { Authorization: 'Bearer ' + token }, failOnStartupError: true, toolCallTimeoutMs, startupTimeoutMs: 15000, reconnect: { enabled: false } } }] },
+  ];
+}

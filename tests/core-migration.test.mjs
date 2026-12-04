@@ -1,0 +1,50 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readdirSync } from 'node:fs';
+import { join } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
+import { setTimeout as sleep } from 'node:timers/promises';
+import { Swarm } from '../server/swarm.mjs';
+import { createCoordinator } from '../server/coordinator.mjs';
+import { coreWorkspace } from './helpers/core-workspace.mjs';
+test('unfinished_v1_survives_additive_migration with consistent backup and continuous events', async t => {
+  const dataDir = coreWorkspace(t);
+  const old = new Swarm({ dataDir, pace: 120, tickMs: 15 });
+  const run = old.create({ mode: 'local', count: 4, capacity: 3, drill: false });
+  old.control(run, 'pause');
+  const last = run.seq;
+  old.close();
+  const coordinator = createCoordinator({ dataDir, legacyOptions: { pace: 120, tickMs: 15 } });
+  t.after(() => coordinator.close());
+  const restored = coordinator.legacy.runs.get(run.id);
+  assert.equal(restored.status, 'paused');
+  const backups = readdirSync(join(dataDir, 'backups'));
+  assert.equal(backups.length, 1);
+  const backup = new DatabaseSync(join(dataDir, 'backups', backups[0]), { readOnly: true });
+  assert.equal(backup.prepare('SELECT COUNT(*) AS n FROM runs').get().n, 1);
+  assert.equal(backup.prepare("SELECT COUNT(*) AS n FROM sqlite_master WHERE name='core_schema'").get().n, 0);
+  backup.close();
+  coordinator.legacy.control(restored, 'resume');
+  const end = Date.now() + 18000;
+  while (restored.status === 'running' && Date.now() < end) await sleep(20);
+  assert.equal(restored.status, 'completed');
+  const events = coordinator.store.events(run.id, 0, 5000);
+  assert.ok(events.length > last);
+  assert.deepEqual(events.map(e => e.seq), Array.from({ length: restored.seq }, (_, i) => i + 1));
+  coordinator.legacy.close();
+  assert.equal(coordinator.store.db.prepare('SELECT COUNT(*) AS n FROM runs').get().n, 1);
+  const permit = await coordinator.models.acquire('still-shared'); permit.release();
+  coordinator.close(); coordinator.close();
+  const again = createCoordinator({ dataDir });
+  again.close();
+  assert.equal(readdirSync(join(dataDir, 'backups')).length, 1);
+});
+test('second_writer_is_rejected without shutting first coordinator down', t => {
+  let c;
+  const dataDir = coreWorkspace(t, () => c?.close());
+  c = createCoordinator({ dataDir });
+  let second;
+  try { assert.throws(() => { second = createCoordinator({ dataDir }); }, /已有蜂巢服务/); }
+  finally { second?.close(); }
+  assert.equal(c.store.db.prepare('SELECT 42 AS n').get().n, 42);
+});

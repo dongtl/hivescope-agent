@@ -1,0 +1,10 @@
+export interface ViewEntity { id: string; [key: string]: unknown; }
+export interface ProjectionEvent { streamId: string; seq: number; eventId?: string; at?: number; timestamp: number; kind: string; data: Record<string, unknown>; }
+export interface ExecutionViewState { streamId: string | null; seq: number; at: number; execution: ViewEntity | null; teams: Record<string,ViewEntity>; agents: Record<string,ViewEntity>; tasks: Record<string,ViewEntity>; requests: Record<string,ViewEntity>; artifacts: Record<string,ViewEntity>; artifactVersions: Record<string,ViewEntity>; candidates: Record<string,ViewEntity>; verifications: Record<string,ViewEntity>; controls: Record<string,ViewEntity>; messages: Record<string,ViewEntity>; activity: Record<string,{modelActive?:boolean;tool?:string|null;at:number;lastKind?:string}>; signals: {eventId:string;kind:string;seq:number;at:number;fromTeamId?:string;toTeamId?:string;fromScopeId?:string;toScopeId?:string;requestId?:string}[]; layout:{teams:string[];seats:Record<string,{teamId:string;index:number}>;nextSeat:Record<string,number>}; }
+export function emptyExecutionView():ExecutionViewState;
+export function projectExecution(previous:ExecutionViewState,event:ProjectionEvent):ExecutionViewState;
+export function projectAt(checkpoint:ExecutionViewState,events:ProjectionEvent[],cursor:number):ExecutionViewState;
+export function executionSnapshot(view:ExecutionViewState):unknown;
+export function currentExecutionView(snapshot:unknown):ExecutionViewState;
+export function detailAgents(state:ExecutionViewState,limit?:number,teamId?:string|null):{visible:ViewEntity[];total:number;hidden:number;counts:Record<string,number>;exceptions:ViewEntity[]};
+export class ExecutionLog {events:ProjectionEvent[];pending:Map<number,ProjectionEvent>;checkpoints:Map<number,ExecutionViewState>;live:ExecutionViewState;cursor:number|null;selected:ExecutionViewState;readonly head:number;readonly hasGap:boolean;readonly view:ExecutionViewState;append(events:ProjectionEvent[]):ExecutionViewState;stateAt(cursor:number):ExecutionViewState;seek(cursor:number|null):ExecutionViewState;followLive():ExecutionViewState;}

@@ -1,0 +1,21 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {spawn} from 'node:child_process';
+import {mkdir,readFile,readdir} from 'node:fs/promises';
+import {join} from 'node:path';
+import {pathToFileURL} from 'node:url';
+import {setTimeout as delay} from 'node:timers/promises';
+import {conversationApp} from './helpers/conversation-app.mjs';
+import {TerminalRunner,commandEnv} from '../server/tools/terminal.mjs';
+const command=script=>process.platform==='win32'?`& '${process.execPath.replaceAll("'","''")}' -e '${script.replaceAll("'","''")}'`:`'${process.execPath}' -e '${script.replaceAll("'","'\\''")}'`;
+async function until(fn,ms=8000){const end=Date.now()+ms;while(Date.now()<end){const value=await fn();if(value)return value;await delay(40);}throw Error('Lifecycle condition timed out');}
+test('an abrupt command-owner exit stops silent descendants and startup reconciles its durable command record',async t=>{
+ const f=await conversationApp(t),root=join(f.dataDir,'orphan-workspace');await mkdir(root);const ready=join(root,'ready.json'),childScript=`const child=require("node:child_process").spawn(process.execPath,["-e","setInterval(()=>{},1000)"],{stdio:"ignore"});require("node:fs").writeFileSync(${JSON.stringify(ready)},JSON.stringify({child:child.pid}));setInterval(()=>{},1000);`,worker=pathToFileURL(join(process.cwd(),'server/tools/terminal.mjs')).href,store=pathToFileURL(join(process.cwd(),'server/artifacts/store.mjs')).href;
+ const script=`import {TerminalRunner} from ${JSON.stringify(worker)};import {ArtifactStore} from ${JSON.stringify(store)};const dataDir=${JSON.stringify(f.dataDir)},blobs=new ArtifactStore(dataDir),runner=new TerminalRunner({dataDir,blobs});await runner.run({workspace:{root:${JSON.stringify(root)},conversationId:'owned-conversation',connectionId:'owned-connection',allowCommands:true,assertCurrent(){}},owner:'owned-crash',operationId:'owned-command',command:${JSON.stringify(command(childScript))}});`;
+ const parent=spawn(process.execPath,['--input-type=module','-e',script],{cwd:process.cwd(),env:{...commandEnv(),HIVE_HARNESS_PYTHON:process.env.HIVE_HARNESS_PYTHON},windowsHide:true,stdio:'ignore'});const closed=new Promise(resolve=>parent.once('close',resolve));t.after(()=>{if(parent.exitCode===null)parent.kill();});const data=await until(()=>readFile(ready,'utf8').then(JSON.parse).catch(()=>null));parent.kill();await closed;await until(()=>{try{process.kill(data.child,0);return false;}catch{return true;}});
+ const runner=new TerminalRunner({dataDir:f.dataDir,blobs:f.service.attachments.blobs});await runner.recover();t.after(()=>runner.close());const owner=(await readdir(runner.root,{withFileTypes:true})).find(e=>e.isDirectory()),name=(await readdir(join(runner.root,owner.name))).find(n=>n.endsWith('.json')),meta=JSON.parse(await readFile(join(runner.root,owner.name,name),'utf8'));assert.equal(meta.state,'unknown');assert.equal(meta.result.stopConfirmed,true);assert.equal(meta.result.errorCode,'OWNER_LOST');
+});
+test('normal command completion drains output under slow storage and kills background children holding output pipes',async t=>{
+ const f=await conversationApp(t),root=join(f.dataDir,'drain-workspace');await mkdir(root);const runner=f.service.local.terminal,blobs=f.service.attachments.blobs,begin=blobs.transfers.begin.bind(blobs.transfers);blobs.transfers.begin=async options=>{const lease=await begin(options);if(options.mode!=='read')await delay(12);return lease;};
+ const r=await runner.run({workspace:{root,conversationId:'drain-conversation',connectionId:'drain-connection',allowCommands:true,assertCurrent(){}},owner:'drain-owner',operationId:'drain-output',command:command('const child=require("node:child_process").spawn(process.execPath,["-e","setInterval(()=>{},1000)"],{stdio:"inherit"});console.log("BACKGROUND="+child.pid);process.stdout.write("z".repeat(2*1024*1024),()=>process.exit(0));'),timeoutMs:12000});assert.equal(r.exitCode,0,JSON.stringify(r));assert.equal(r.timedOut,false);const full=await readFile(r.logFile);assert.equal(full.filter(x=>x===122).length,2*1024*1024);const child=Number(/BACKGROUND=(\d+)/.exec(full.toString())[1]);assert.throws(()=>process.kill(child,0));
+});

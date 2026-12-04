@@ -1,0 +1,57 @@
+name: Source validation / 源码验证
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: validation-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  windows-runtime:
+    name: Windows runtime, build and bilingual UI
+    runs-on: windows-latest
+    timeout-minutes: 30
+    env:
+      PYTHONUTF8: '1'
+      HIVE_HARNESS_PYTHON: ${{ github.workspace }}\.venv\Scripts\python.exe
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+          cache: npm
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.11'
+      - run: npm ci
+      - run: python -m venv .venv
+      - run: .\.venv\Scripts\python.exe -m pip install -r requirements.txt
+      - run: npm test
+      - run: npm run build
+      - run: npm run check:release
+      - run: npx playwright install chromium
+      - run: npm run test:ui
+
+  portable-build:
+    name: Linux build and locale/source checks (not native runtime certification)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - run: node --test tests/i18n.test.mjs tests/release-materials.test.mjs tests/source-export.test.mjs
+      - run: npm run build
+      - run: npm run check:release
+
+# No provider keys, live-model calls, artifact publishing or deployment.
+# 不配置服务商密钥，不调用真实模型，不发布制品或部署。

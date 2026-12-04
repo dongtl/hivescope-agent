@@ -1,0 +1,23 @@
+name: 问题反馈（简体中文）
+description: 使用可公开的生成资料提供复现
+body:
+  - type: markdown
+    attributes:
+      value: 安全漏洞请遵循 SECURITY.md。不要上传 Key、用户文档、原生会话或私有日志。
+  - type: input
+    id: version
+    attributes:
+      label: 提交/版本与平台
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: 最小复现、预期行为和实际结果
+      description: 使用有权分享的生成资料，注明界面语言及是否涉及本地项目。
+    validations:
+      required: true
+  - type: textarea
+    id: evidence
+    attributes:
+      label: 已脱敏证据和已执行检查

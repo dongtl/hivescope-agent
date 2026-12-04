@@ -1,0 +1,18 @@
+import {readdir,readFile,lstat} from 'node:fs/promises';
+import {join} from 'node:path';
+import {digest,fail} from '../core/contracts.mjs';
+import {saveJournal} from './journal.mjs';
+const compact=changes=>changes.map(({path,action,baseDigest,digest,size})=>({path,action,baseDigest,digest,size}));
+export class LocalDrafts{
+ constructor(local){this.local=local;this.root=join(local.dataDir,'local/diffs');}
+ async list(conversationId,connectionId){
+  this.local.get(conversationId,connectionId);const base=join(this.local.dataDir,'local/workspaces'),out=[];
+  for(const owner of await readdir(base,{withFileTypes:true}).catch(e=>{if(e.code==='ENOENT')return [];throw e;})){if(!owner.isDirectory()||owner.isSymbolicLink())continue;for(const generation of await readdir(join(base,owner.name),{withFileTypes:true})){if(!generation.isDirectory()||generation.isSymbolicLink())continue;let marker;try{marker=JSON.parse(await readFile(join(base,owner.name,generation.name,'ready.json'),'utf8'));}catch(e){if(e.code==='ENOENT')continue;throw e;}if(marker.conversationId===conversationId&&marker.connectionId===connectionId&&marker.activationId&&marker.ref)out.push({id:digest([marker.activationId,marker.ref.digest]),activationId:marker.activationId,ref:marker.ref,kind:marker.activationId.startsWith('main_')?'assistant':'worker',createdAt:marker.createdAt});}}
+  return out.sort((a,b)=>b.createdAt-a.createdAt);
+ }
+ async find(conversationId,connectionId,draftId){const row=(await this.list(conversationId,connectionId)).find(r=>r.id===draftId);if(!row)fail('LOCAL_DRAFT_NOT_FOUND');return {row,workspace:await this.local.activate({conversationId,ref:row.ref,activationId:row.activationId})};}
+ async diff(conversationId,input){const {row,workspace}=await this.find(conversationId,input.connectionId,input.draftId),changes=compact(await this.local.activations.changes(workspace,{signal:input.signal})),id=digest([conversationId,row.id,changes]),result={id,conversationId,connectionId:input.connectionId,draftId:row.id,ref:row.ref,changes,createdAt:Date.now()};await saveJournal(join(this.root,id+'.json'),result);return result;}
+ async get(conversationId,diffId){if(!/^[a-f0-9]{64}$/.test(diffId))fail('LOCAL_DIFF_NOT_FOUND');const d=await readFile(join(this.root,diffId+'.json'),'utf8').then(JSON.parse).catch(e=>{if(e.code==='ENOENT')fail('LOCAL_DIFF_NOT_FOUND');throw e;});if(d.conversationId!==conversationId)fail('SCOPE_DENIED');this.local.get(conversationId,d.connectionId);return d;}
+ async file(conversationId,diffId,path,{signal}={}){const d=await this.get(conversationId,diffId),c=d.changes.find(c=>c.path===path);if(!c)fail('SCOPE_DENIED');const read=async hash=>{if(!hash)return {content:'',eof:true,size:0};try{return await this.local.blobs.readTextRange(hash,{length:16384,signal});}catch(error){if(error.code==='ERR_ENCODING_INVALID_ENCODED_DATA'||error instanceof TypeError)return {binary:true,size:(await this.local.blobs.verify(hash,{signal})).size};throw error;}};return {path,action:c.action,before:await read(c.baseDigest),after:await read(c.digest)};}
+ async apply(conversationId,input){const d=await this.get(conversationId,input.diffId);if(input.connectionId!==d.connectionId||input.draftId!==d.draftId)fail('SCOPE_DENIED','The review does not belong to the displayed project and draft');const {row,workspace}=await this.find(conversationId,d.connectionId,d.draftId);if(row.kind!=='assistant')fail('LOCAL_CANDIDATE_REQUIRED','团队副本请先提交成果并完成验收');if(digest(compact(await this.local.activations.changes(workspace,{signal:input.signal})))!==digest(d.changes))fail('LOCAL_DIFF_STALE','副本已变化，请重新检查改动');return this.local.applyChanges({...input,conversationId,connectionId:d.connectionId,ref:d.ref,changes:d.changes});}
+}

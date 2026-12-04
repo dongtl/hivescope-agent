@@ -1,0 +1,19 @@
+HiveScope Agent
+Required Notice: Copyright (c) 2026 dongtl (https://github.com/dongtl)
+
+Project source is made available under the unmodified PolyForm Noncommercial
+License 1.0.0 in LICENSE, with the separate additional permission in
+COMMUNITY_PERMISSION.md. External commercial uses not already permitted by
+those grants require a separate written license from dongtl.
+
+This is a source-available project, not an OSI-approved open-source release.
+No trademark rights or endorsement by an integration provider are granted.
+
+Third-party software and materials retain their own copyright and license
+terms. They are not relicensed by this notice or by the commercial policy.
+See THIRD_PARTY_NOTICES.md, third_party/dependencies.json and the verbatim
+documents under third_party/licenses/.
+
+The source release does not include model credentials, user documents,
+databases, native session histories, node_modules, Python environments,
+SDK/runtime binaries or unverified historical design/screenshot assets.

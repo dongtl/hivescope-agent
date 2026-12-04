@@ -1,0 +1,34 @@
+import { mkdirSync } from 'node:fs';
+import { join } from 'node:path';
+import { Store } from '../../server/store.mjs';
+import { CoreStore } from '../../server/core/repository.mjs';
+import { Runtime } from '../../server/core/runtime.mjs';
+import { attachArtifacts } from '../../server/artifacts/verify.mjs';
+import { VerifierRegistry } from '../../server/verifiers/registry.mjs';
+import { createDeepSeekAdapter } from '../../server/harness/deepseek.mjs';
+const { dataDir, baseUrl } = JSON.parse(process.env.HIVE_CRASH_CONFIG);
+mkdirSync(dataDir, { recursive: true });
+const store = new Store(join(dataDir, 'hive.sqlite')), runtime = new Runtime({ repository: new CoreStore(store) });
+const verifiers = new VerifierRegistry().register({ id: 'answer', version: '1', supports: () => true, async verify({ readFile }) { return { passed: (await readFile('answer.txt')).toString() === '42' }; } });
+attachArtifacts(runtime, { dataDir, verifiers });
+const actor = { kind: 'human', id: 'fixture', scopeId: 'local' };
+const command = (commandId, kind, payload) => runtime.command({ commandId, actor, kind, payload });
+const conversationId = (await command('conversation', 'conversation.create', { title: 'crash recovery fixture' })).result.conversationId;
+const executionId = (await command('execution', 'execution.start', { conversationId, goal: 'produce a verified answer', inputs: [], acceptance: { verifierId: 'answer' } })).result.executionId;
+const initial = runtime.snapshot(executionId), agent = initial.agents[0];
+const fence = runtime.leaseTask({ executionId, taskId: initial.tasks[0].id, agentId: agent.id });
+const adapter = createDeepSeekAdapter({ dataRoot: join(dataDir, 'sessions'), toolHost: { describe: async () => [] }, config: { apiKey: 'local-crash-fixture', baseUrl, turnTimeoutMs: 60000 } });
+const session = await adapter.openSession({ agentId: agent.id, activationId: agent.activationId, scopeId: agent.scopeId });
+let text = '';
+for await (const event of adapter.sendInput({ session, requestId: 'first-completed', input: 'Return 42 for a recovery fixture.' })) if (event.kind === 'message.completed') text = event.data.text;
+const candidateRef = await runtime.stageCandidate({ fence, baseVersions: {}, files: [{ path: 'answer.txt', content: text }] });
+const verificationRef = await runtime.verifyCandidate({ candidateRef, acceptance: { verifierId: 'answer' } });
+await runtime.submitCandidate({ commandId: 'publish', fence, candidateRef, verificationRef });
+await adapter.checkpoint(session);
+runtime.update(executionId, { kind: 'fixture.session_saved' }, s => { s.agents[0].status = 'idle'; s.agents[0].sessionRef = session; s.agents[0].taskId = null; });
+const taskId = (await command('second-task', 'task.delegate', { executionId, teamId: agent.teamId, title: 'continue after first artifact', goal: 'keep working', dependencyIds: [], inputs: [], acceptance: { verifierId: 'answer' }, capabilities: [], writeHints: [] })).result.taskId;
+const nextFence = runtime.leaseTask({ executionId, taskId, agentId: agent.id });
+await adapter.resume(session);
+process.send({ phase: 'ready', executionId, agentId: agent.id, session, fence: nextFence, artifactDigest: runtime.snapshot(executionId).artifacts[0].digest });
+try { for await (const event of adapter.sendInput({ session, requestId: nextFence.attemptId, input: 'Wait for a second response.' })) {} }
+finally { await adapter.close(); runtime.close(); store.close(); }

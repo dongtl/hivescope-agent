@@ -1,0 +1,311 @@
+import {optionalLocale,replyLanguageHint} from '../i18n.mjs';
+import { mkdir, writeFile } from 'node:fs/promises';
+import { join, dirname } from 'node:path';
+import { digest, fail, stream } from '../core/contracts.mjs';
+import { ConversationPersistence, clientIdentity, id } from './persistence.mjs';
+import { AttachmentService } from './attachments.mjs';
+import { createDeepSeekAdapter } from '../harness/deepseek.mjs';
+import { createToolHost } from '../tools/host.mjs';
+import { gateToolHost } from '../core/resources.mjs';
+import { capabilityChecker } from '../harness/capability.mjs';
+import { artifactPath } from '../artifacts/store.mjs';
+import { revisionTaskIds } from '../core/control.mjs';
+import { sameRef, validateRefs } from '../core/scopes.mjs';
+import {conversationContext,conversationRecordReader,conversationRecordPath,contextInstructions,acknowledgeContext,queueVisibleCorrection} from './context.mjs';
+import {materialReader,fileInstructions} from '../files/sources.mjs';
+import {LocalWorkspaces} from '../local/service.mjs';
+import {humanPathGrants} from '../local/paths.mjs';
+export const mainTools = ['local.open','document.read','file.read', 'file.list','file.write','terminal.run', 'hive.startExecution', 'hive.control', 'hive.revise', 'hive.askHuman', 'hive.progress'];
+const system = scopeId => ({ kind: 'system', id: 'conversation-main', scopeId });
+const safeText = (text, max = 16000) => { if (typeof text !== 'string' || text.length > max) fail('INVALID_COMMAND', '消息长度或格式无效'); return text; };
+const requestText=m=>m.text==='已添加资料，请先了解。'&&digest({text:'',attachmentIds:m.attachmentIds||[],executionId:m.executionId||null,newWork:m.newWork===true})===m.requestDigest?'':m.text;
+export class ConversationService {
+  constructor({ runtime, models, gates, dataDir, adapterFactory, capability, attachmentOptions = {}, config = {}, verifiers,blobs,filePolicy,fileTransfers }) {
+    this.runtime = runtime; this.repository = runtime.repository; this.models = models; this.gates = gates; this.dataDir = dataDir; this.verifiers = verifiers;
+    this.persistence = new ConversationPersistence(this.repository); this.attachments = new AttachmentService({ persistence: this.persistence, dataDir, ...attachmentOptions,blobs,policy:filePolicy,transfers:fileTransfers });
+    this.local=new LocalWorkspaces({dataDir,blobs:this.attachments.blobs,persistence:this.persistence,attachments:this.attachments});
+    config={...config,fileIOTimeoutMs:this.attachments.policy.policy.operationTimeoutMs,turnTimeoutMs:config.turnTimeoutMs??this.attachments.policy.budgets().nativeTurnTimeoutMs};this.turnTimeoutMs=config.turnTimeoutMs;
+    this.capability = capability || capabilityChecker({ dataDir }); this.tails = new Map(); this.active = new Map(); this.quarantined = new Map(); this.grants = new Map(); this.closed = false;
+    const receipts = {
+      get: async key => { const [scopeId] = JSON.parse(key), c = this.repository.list('conversation').find(c => c.scopeId === scopeId); return c ? this.repository.entity(stream('conversation', c.id), 'conversationToolReceipt', digest(key))?.receipt : undefined; },
+      set: async (key, receipt) => { const [scopeId] = JSON.parse(key), c = this.repository.list('conversation').find(c => c.scopeId === scopeId); if (!c) fail('SCOPE_DENIED'); this.persistence.mutate(c.id, 'conversation.tool_receipt', (s, emit) => { const record = s.toolReceipts.find(r => r.id === digest(key)); if (record) record.receipt = receipt; else s.toolReceipts.push({ id: digest(key), receipt }); emit('conversation.tool_receipt', { messageId: this.active.get(c.id)?.messageId, tool: receipt.tool, state: receipt.state, callId: receipt.callId }); }); },
+    };
+    const scopeRepository = { get: async (scopeId, context = {}) => {
+      const item = this.grants.get(scopeId);
+      if (!item || item.activationId !== context.activationId || this.closed || (context.requestId && item.attemptId !== context.requestId)) return undefined;
+      item.workspace?.assertCurrent();
+      if (context.tool === 'file.read') await item.hydrate(context.args?.path);
+      return item.grant;
+    } };
+    const commands = Object.fromEntries(mainTools.filter(t => t.startsWith('hive.')||t==='local.open').map(tool => [tool, (args, context) => this.command(tool, args, context)]));
+    const gated = gateToolHost(createToolHost({ scopeRepository, receipts, commands }), gates.tools);
+    this.toolHost = { describe: context => gated.describe(context), pending: context => gated.pending(context), invoke: call => {
+      const item = this.turnFor(call), mutating = !['document.read','file.read','file.list','hive.progress'].includes(call.tool);
+      if(call.tool==='terminal.run'){const message=this.persistence.load(item.conversationId).messages.find(m=>m.id===item.messageId);if(message?.reviewedUnknownCommands?.includes(digest({command:call.args.command,cwd:call.args.cwd||'workspace'})))fail('OPERATION_ALREADY_REVIEWED','这条原消息中的不确定命令已核对；请检查当前副本，不要重复执行。需要重新运行时请由用户发送新要求。');}
+      return gated.invoke({ ...call, callId: 'operation_' + digest([mutating ? item.messageId : item.attemptId, call.tool, call.callId]) });
+    } };
+    this.adapter = adapterFactory ? adapterFactory({ toolHost: this.toolHost }) : createDeepSeekAdapter({ dataRoot: join(dataDir, 'conversations/sessions'), toolHost: this.toolHost, config });
+  }
+  async create({ clientId = id('create'), title, locale:requestedLocale } = {}) {
+    const locale=optionalLocale(requestedLocale),autoTitle=title===undefined;title??=locale==='en'?'New chat':'新对话';
+    clientIdentity(clientId); safeText(title, 100);
+    const result = await this.runtime.command({ commandId: 'create-' + clientId, actor: { kind: 'human', id: 'local-user', scopeId: 'conversation-create' }, kind: 'conversation.create', payload: { title,...(locale?{locale}: {}) } });
+    const conversationId = result.result.conversationId;
+    this.ensureMaster(conversationId);
+    if(locale&&this.persistence.load(conversationId).conversation.autoTitle===undefined)this.persistence.mutate(conversationId,'conversation.locale_configured',s=>{s.conversation.autoTitle=autoTitle;s.conversation.locale=locale;});
+    return this.snapshot(conversationId);
+  }
+  ensureMaster(conversationId) {
+    if (!this.persistence.load(conversationId).conversation.master) this.persistence.mutate(conversationId, 'conversation.master_configured', s => { s.scope.toolIds = [...mainTools]; s.conversation.master = { agentId: 'main_' + conversationId, activationId: 'chat_' + conversationId, scopeId: s.scope.id, sessionRef: null }; });
+  }
+  sessionReference(master) { return master.sessionRef || { adapter: 'deepseek', agentId: master.agentId, activationId: master.activationId, scopeId: master.scopeId, nativeSessionId: 'hive-' + master.activationId, homeRef: master.activationId + '/native' }; }
+  visibleExecutionIds(ids){return ids.filter(id=>!this.workspace?.isDeleted('execution',id));}
+  list() { return this.repository.list('conversation').filter(c=>!this.workspace?.isDeleted('conversation',c.id)).map(({ id, title, createdAt, updatedAt, executionIds }) => ({ id, title:this.workspace?.title('conversation',id,title)??title, createdAt, updatedAt, executionIds:this.visibleExecutionIds(executionIds) })).sort((a, b) => b.updatedAt - a.updatedAt); }
+  snapshot(conversationId) {
+    this.workspace?.assertVisible('conversation',conversationId);
+    const s = this.persistence.load(conversationId), { master, ...conversation } = s.conversation;
+    return { workspaceVersion:this.workspace?.version()||0,conversation:{...conversation,title:this.workspace?.title('conversation',conversationId,conversation.title)??conversation.title,executionIds:this.visibleExecutionIds(conversation.executionIds)}, connections:s.connections.map(({requestDigest,snapshots,...connection})=>connection),messages: s.messages.map(({ intents, ...message }) => ({...message,requestText:requestText(message)})), attachments: s.attachments.map(a=>this.local.index.has(a.id)?{...a,workspaceManifest:true}:a), uploads: s.uploads.map(({ id, clientId, name, state, error }) => ({ id, clientId, name, state, error })), questions: s.questions, unresolvedEffects: s.toolReceipts.filter(r => ['started','unknown'].includes(r.receipt.state)).map(r => ({ callId: r.receipt.callId, tool: r.receipt.tool, state: r.receipt.state })), headSeq: s.headSeq, capability: this.capability(), activity: this.active.has(conversationId) ? 'running' : s.messages.some(m => m.status === 'queued') ? 'queued' : 'idle' };
+  }
+  uploadAttachment(conversationId, input) { if (this.closed) fail('RUNTIME_CLOSING');this.workspace?.assertVisible('conversation',conversationId); return this.attachments.upload(conversationId, input); }
+  async sendMessage(conversationId, input) {
+    if (this.closed) fail('RUNTIME_CLOSING');
+    this.workspace?.assertVisible('conversation',conversationId);
+    if(input.executionId)this.workspace?.assertVisible('execution',input.executionId);
+    this.ensureMaster(conversationId);
+    clientIdentity(input.clientId); const locale=optionalLocale(input.locale), text = safeText(input.text ?? ''), attachmentIds = input.attachmentIds ?? [];
+    this.attachments.resolve(conversationId, attachmentIds);
+    if (!text.trim() && !attachmentIds.length) fail('INVALID_COMMAND', '请说说想讨论或完成的事情');
+    const request = { text, attachmentIds, executionId: input.executionId || null, newWork: input.newWork === true, ...(locale?{locale}:{}), ...(input.questionId ? { questionId: input.questionId } : {}) }, requestDigest = digest(request);
+    let c = this.persistence.load(conversationId), message = c.messages.find(m => m.clientId === input.clientId && m.role === 'user');
+    if (request.executionId && !c.conversation.executionIds.includes(request.executionId)) fail('SCOPE_DENIED');
+    if (message && message.requestDigest !== requestDigest) fail('IDEMPOTENCY_CONFLICT');
+    if (message && ['queued', 'running', 'completed'].includes(message.status)) return { messageId: message.id, status: message.status, seq: c.headSeq };
+    const question = request.questionId && c.questions.find(q=>q.id===request.questionId);
+    if(request.questionId&&(!question||!text.trim()))fail('INVALID_COMMAND','请选择待回答的问题并填写答复');
+    if(question&&question.status!=='pending'&&question.answerMessageId!==message?.id)fail('QUESTION_SETTLED');
+    if (c.messages.some(m => m.status === 'unknown') || c.toolReceipts.some(r => ['started','unknown'].includes(r.receipt.state))) fail('RECONCILE_REQUIRED', '上一次回答的操作结果需要先核实');
+    const readiness = this.capability(), canRun = readiness.ready && !this.runtime.unaccountedNative?.size;
+    const messageId = message?.id || id('message'), attemptId = id('chat_turn');
+    this.persistence.mutate(conversationId, 'message.submitted', (s, emit) => {
+      let m = s.messages.find(m => m.id === messageId);
+      if (!m) { m = { id: messageId, clientId: input.clientId, role: 'user', text, attachmentIds,localGrants:humanPathGrants(text),workspaceRef:this.local.active(conversationId)?.manifestRef||null, requestDigest, executionId: request.executionId, newWork: request.newWork, ...(locale?{locale}:{}), ...(request.questionId?{questionId:request.questionId}:{}), createdAt: Date.now() }; s.messages.push(m); }
+      if(question){const q=s.questions.find(q=>q.id===question.id);Object.assign(q,{status:'answered',answer:text,answerMessageId:messageId,answeredAt:Date.now()});emit('conversation.question_answered',{questionId:q.id,messageId});}
+      Object.assign(m, { status: canRun ? 'queued' : 'failed', attemptId, attempts: (m.attempts || 0) + 1, nativeStarted: false, error: canRun ? null : { code: readiness.code || 'RECONCILE_REQUIRED', message: readiness.issue || '旧工作进程尚待核实' } });
+      if (s.conversation.autoTitle===true||s.conversation.autoTitle===undefined&&s.conversation.title === '新对话'){s.conversation.title = (text.trim() || (locale==='en'?'Source discussion':'资料讨论')).slice(0, 30);if(s.conversation.autoTitle!==undefined)s.conversation.autoTitle=false;}
+      emit('message.submitted', { message: m });
+    });
+    if (!canRun) throw Object.assign(new Error(readiness.issue || '旧工作进程尚待核实'), { code: readiness.code || 'RECONCILE_REQUIRED', messageId });
+    const before = this.tails.get(conversationId) || Promise.resolve();
+    const turn = before.catch(() => {}).then(() => this.runTurn(conversationId, messageId, attemptId));
+    this.tails.set(conversationId, turn); void turn.catch(() => {});
+    void turn.finally(() => { if (this.tails.get(conversationId) === turn) this.tails.delete(conversationId); }).catch(() => {});
+    return { messageId, status: 'queued', seq: this.repository.head(stream('conversation', conversationId)) };
+  }
+  whenIdle(conversationId) { return this.tails.get(conversationId) || Promise.resolve(); }
+  works(conversationId) {this.workspace?.assertVisible('conversation',conversationId); return this.visibleExecutionIds(this.persistence.load(conversationId).conversation.executionIds).map(executionId => this.runtime.read(executionId)); }
+  progress(conversationId) { return this.works(conversationId).map(s => ({ executionId: s.execution.id, goal: s.execution.goal, status: s.execution.status, teams: s.teams.map(({ id, name, parentId }) => ({ id, name, parentId })), tasks: s.tasks.map(({ id, title, teamId, status, reason }) => ({ id, title, teamId, status, reason })), artifacts: s.artifacts.filter(a => a.status === 'published').map(({ id, path, version, digest }) => ({ id, path, version, digest })), questions: s.requests.filter(r => ['blocked', 'escalated'].includes(r.status)).map(({ id, question, message }) => ({ id, question: question || message })) })); }
+  turnFor(context) {
+    const item = [...this.active.values()].find(item => item.scopeId === context.scopeId && item.activationId === context.activationId && item.attemptId === context.requestId);
+    if (!item || item.controller.signal.aborted || this.closed) fail('SCOPE_DENIED'); return item;
+  }
+  target(item, args) {
+    const works = this.works(item.conversationId), message = this.persistence.load(item.conversationId).messages.find(m => m.id === item.messageId);
+    const active = works.filter(s => !['completed', 'cancelled'].includes(s.execution.status));
+    if (message.boundExecutionId) {this.workspace?.assertVisible('execution',message.boundExecutionId);if(!works.some(s=>s.execution.id===message.boundExecutionId))fail('SCOPE_DENIED'); if (args.executionId && args.executionId !== message.boundExecutionId) fail('IDEMPOTENCY_CONFLICT'); return message.boundExecutionId; }
+    if (!message.executionId && active.length > 1) { item.clarification = '你希望调整哪项工作？请在协作面板选择后再继续。'; return null; }
+    const executionId = message.executionId || args.executionId || (active.length === 1 ? active[0].execution.id : works.length === 1 ? works[0].execution.id : null);
+    if (!executionId) { item.clarification = '你希望调整哪项工作？'; return null; }
+    if (!works.some(s => s.execution.id === executionId)) fail('SCOPE_DENIED');
+    return executionId;
+  }
+  intend(item, context, tool, domainCommandId, meta = {}) {
+    this.persistence.mutate(item.conversationId, 'conversation.operation_prepared', (s, emit) => {
+      const m = s.messages.find(m => m.id === item.messageId); m.intents ||= [];
+      if (!m.intents.some(i => i.callId === context.callId)) m.intents.push({ callId: context.callId, tool, domainCommandId, ...meta });
+      if (meta.executionId) m.boundExecutionId = meta.executionId;
+      emit('conversation.operation_prepared', { messageId: item.messageId, tool, callId: context.callId });
+    });
+  }
+  async command(tool, args, context) {
+    const item = this.turnFor(context), c = this.persistence.load(item.conversationId), actor = system(c.scope.id), message = c.messages.find(m => m.id === item.messageId);
+    if(tool==='local.open'){const result=await this.local.openPath(item.conversationId,{path:args.path,clientId:'localop-'+digest([item.messageId,args.path]),messageId:item.messageId,signal:context.signal});await this.prepare(item);return result;}
+    if (tool === 'hive.progress') return { works: this.progress(c.conversation.id) };
+    if (tool === 'hive.askHuman') {
+      const question = safeText(args.question, 2000); if (!question.trim()) fail('INVALID_COMMAND');
+      const options = Array.isArray(args.options) ? args.options.slice(0, 6).map(value => safeText(value, 200)) : [];
+      const domainCommandId = 'message-question-' + item.messageId; this.intend(item, context, tool, domainCommandId);
+      return this.persistence.mutate(c.conversation.id, 'conversation.question', (s, emit) => { const q = { id: id('question'), question, options, status: 'pending', messageId: item.messageId, createdAt: Date.now() }; s.questions.push(q); emit('conversation.question', q); return q; }, { commandId: domainCommandId, actor, requestDigest: digest({ tool, args }) }).result;
+    }
+    if (tool === 'hive.startExecution') {
+      if (['capacity', 'maxMembers', 'initialMembers', 'agentCount', 'workspaceRoot', 'writeRoot', 'command'].some(k => k in args)) fail('INVALID_COMMAND', '组织与文件权限由运行器管理');
+      const domainCommandId = 'message-start-' + message.id; this.intend(item, context, tool, domainCommandId);
+      const previous = this.works(c.conversation.id).find(s => s.execution.triggerMessageId === message.id);
+      if (previous) return { executionId: previous.execution.id, status: previous.execution.status, reused: true };
+      const attachmentIds=[...new Set([...(args.attachmentIds??message.attachmentIds),...(message.localAttachmentIds||[]),...(message.workspaceRef?[message.workspaceRef.id]:[])])];const inputs=this.attachments.resolve(c.conversation.id,attachmentIds);
+      const goal = safeText(args.goal, 4096); if (!goal.trim()) fail('INVALID_COMMAND');
+      const acceptance = this.acceptance(c.conversation.id, args.acceptance, inputs);
+      const receipt = await this.runtime.command({ commandId: domainCommandId, actor, kind: 'execution.start', payload: { conversationId: c.conversation.id, triggerMessageId: message.id, goal, inputs, acceptance,...(message.locale?{locale:message.locale}:{}) } });
+      this.persistence.mutate(c.conversation.id, 'message.work_started', (s, emit) => { s.messages.find(m => m.id === message.id).startedExecutionId = receipt.result.executionId; emit('message.work_started', { messageId: message.id, executionId: receipt.result.executionId }); });
+      item.startedExecutionId = receipt.result.executionId; return { executionId: receipt.result.executionId, status: 'registered', acceptance };
+    }
+    const executionId = this.target(item, args);
+    if (!executionId) return { needsClarification: true, question: item.clarification, works: this.progress(c.conversation.id).map(({ executionId, goal }) => ({ executionId, goal })) };
+    if (tool === 'hive.control') {
+      const target = args.target || { kind: 'execution', id: executionId };
+      const domainCommandId = 'message-control-' + digest({ messageId: item.messageId, executionId, target, action: args.action }); this.intend(item, context, tool, domainCommandId, { executionId, target, action: args.action });
+      const receipt = await this.runtime.command({ commandId: domainCommandId, actor, kind: 'control.' + args.action, payload: { executionId, target } });
+      const result = { executionId, target, action: args.action, ...receipt.result }; item.controls.push(result); return result;
+    }
+    if (tool === 'hive.revise') {
+      let payload;try{payload=this.prepareRevision(c.conversation.id,executionId,args);}catch(error){if(error.code!=='AMBIGUOUS_TASK')throw error;item.clarification=error.message;return {needsClarification:true,question:error.message};}
+      const domainCommandId = 'message-revise-' + item.messageId; this.intend(item, context, tool, domainCommandId, { executionId });
+      const receipt = await this.runtime.command({ commandId: domainCommandId, actor, kind: 'execution.revise', payload }); item.revisions.push({ executionId, ...receipt.result }); return receipt.result;
+    }
+    fail('UNKNOWN_TOOL');
+  }
+  prepareRevision(conversationId,executionId,args){
+    const inputs=args.attachmentIds?this.attachments.resolve(conversationId,args.attachmentIds):args.inputs;
+    if(inputs){validateRefs(inputs);for(const ref of inputs){if(ref.kind==='attachment'){if(!this.attachments.resolve(conversationId,[ref.id]).some(r=>sameRef(r,ref)))fail('SCOPE_DENIED');}else{try{this.runtime.artifacts.describeMaterial(ref,executionId);}catch{fail('SCOPE_DENIED');}}}}
+    const snapshot=this.runtime.read(executionId),payload={executionId,...(args.taskIds?{taskIds:args.taskIds}:{}),...(args.goal!==undefined?{goal:safeText(args.goal,4096)}:{}),...(inputs?{inputs}:{})};
+    payload.taskIds=revisionTaskIds(snapshot,{...payload,...(args.acceptance?{acceptance:args.acceptance}:{})});
+    if(args.acceptance){const contracts=payload.taskIds.map(id=>this.acceptance(conversationId,args.acceptance,inputs??snapshot.tasks.find(t=>t.id===id).inputs));if(contracts.some(c=>digest(c)!==digest(contracts[0])))fail('AMBIGUOUS_TASK','这些任务有不同的验收资料，请分别修改。');payload.acceptance=contracts[0];}
+    return payload;
+  }
+  acceptance(conversationId, value, inputs) {
+    if(value?.kind==='project-tests'||value?.workspaceRef){const ref=inputs.find(r=>r.id===(value.workspaceRef?.id||value.workspaceAttachmentId));if(!ref||!this.local.index.has(ref.id)||!Array.isArray(value.testPaths)||!value.testPaths.length||value.testPaths.length>100)fail('SCOPE_DENIED','项目测试必须固定到本次工作的项目快照');const testPaths=value.testPaths.map(artifactPath);this.local.projectTests(conversationId,ref,testPaths);return {verifierId:'workspace-tests',workspaceRef:ref,testPaths,description:value.description||'通过项目快照中的原始测试'};}
+    const acceptance = value && typeof value === 'object' && !Array.isArray(value) ? structuredClone(value) : { verifierId: 'human', description: '人工审阅成果' };
+    if (acceptance.kind === 'node-tests' || acceptance.verifierId === 'workspace-tests') {
+      const attachments = this.persistence.load(conversationId).attachments;
+      if(acceptance.testRefs)validateRefs(acceptance.testRefs);
+      const ids = acceptance.testAttachmentIds || acceptance.testRefs?.map(r=>r.id) || [...new Set(inputs.filter(r => r.kind === 'attachment' && /(?:test|spec|check)[^.]*\.(?:cjs|mjs|js)$/i.test(attachments.find(a => a.id === r.id)?.name || '')).map(r => r.id))];
+      const testRefs = this.attachments.resolve(conversationId, ids);
+      if (!testRefs.length || testRefs.some(r => !inputs.some(i => sameRef(i,r))) || acceptance.testRefs?.some(r=>!testRefs.some(t=>sameRef(t,r)))) fail('SCOPE_DENIED', '验收测试必须是本次工作的输入资料');
+      return { verifierId: 'workspace-tests', description: acceptance.description || '通过上传时的原始测试', testRefs };
+    }
+    if (acceptance.kind === 'csv-summary' || acceptance.verifierId === 'csv-summary') {
+      const sourceRef = inputs.find(r => r.kind === 'attachment' && r.id === (acceptance.sourceAttachmentId || acceptance.sourceRef?.id));
+      if (!sourceRef || typeof acceptance.column !== 'string') fail('SCOPE_DENIED', '统计来源必须是本次工作的输入资料');
+      return { verifierId: 'csv-summary', sourceRef, column: acceptance.column, outputPath: artifactPath(acceptance.outputPath || 'summary.json'), description: acceptance.description || '核验行数与指定列合计' };
+    }
+    return { verifierId: 'human', description: typeof acceptance.description === 'string' ? acceptance.description.slice(0, 2000) : '人工审阅成果' };
+  }
+  async prepare(item) {
+    const c = this.persistence.load(item.conversationId), folder = join(this.dataDir, 'conversations/workspaces', item.attemptId), source = join(folder, 'source'), candidate = join(folder, 'candidate');
+    await mkdir(source, { recursive: true }); await mkdir(candidate, { recursive: true });
+    item.conversationContext=conversationContext(c,item.messageId);
+    const materials = c.attachments.filter(a => a.parseStatus === 'ready').map(a => ({ attachmentId: a.id, name: a.name, digest: a.digest, size: a.size, path: 'source/' + a.id + '/v1/' + (a.storageName || a.name) }));
+    await writeFile(join(source, 'index.json'), JSON.stringify(materials)); const byPath = new Map(materials.map(m => [m.path, m]));
+    const hydrate = async () => {}; const reader=materialReader(this.attachments.blobs,materials),history=conversationRecordReader(item.conversationContext);
+    const pinned=c.messages.find(m=>m.id===item.messageId)?.workspaceRef;
+    const workspace=pinned?await this.local.activate({conversationId:item.conversationId,ref:pinned,activationId:'main_'+this.local.index.get(pinned.id)?.connectionId,signal:item.controller.signal}):null;
+    const localTools=workspace?await this.local.tools(workspace,{owner:workspace.activationId,candidateRoot:candidate,assertCurrent:()=>{this.turnFor({scopeId:item.scopeId,activationId:item.activationId,requestId:item.attemptId});item.controller.signal.throwIfAborted();}}):{};
+    item.workspace=workspace;
+    const listMaterials = path => {
+      if (typeof path !== 'string' || path.includes('\\') || path.includes(':') || path.split('/').some(p => ['.', '..'].includes(p))) return undefined;
+      const prefix = path.replace(/\/+$/, '') + '/', entries = new Map();
+      for (const name of ['source/index.json',conversationRecordPath, ...byPath.keys()]) if (name.startsWith(prefix)) { const pieces = name.slice(prefix.length).split('/'); entries.set(pieces[0], { name: pieces[0], kind: pieces.length > 1 ? 'directory' : 'file' }); }
+      return entries.size ? [...entries.values()] : undefined;
+    };
+    this.grants.set(item.scopeId, { ...item, hydrate, grant: { id: item.scopeId, activationId: item.activationId,...localTools, readRoots: { source,...localTools.readRoots }, writeRoot: candidate, candidateRef: null, toolIds: mainTools, listMaterials,...reader,readDocument:async args=>(await localTools.readWorkspaceDocument?.(args))??reader.readDocument(args),readVirtualFile:args=>args.path===conversationRecordPath?(args.view?undefined:history(args)):reader.readVirtualFile(args),filePolicy:this.attachments.policy,fileTransfers:this.attachments.transfers } });
+    return materials;
+  }
+  async runTurn(conversationId, messageId, attemptId) {
+    if (this.closed) return;
+    const c = this.persistence.load(conversationId), master = c.conversation.master, controller = new AbortController();
+    if(c.messages.some(m=>m.id!==messageId&&m.status==='unknown')||c.toolReceipts.some(r=>['started','unknown'].includes(r.receipt.state))){
+      this.persistence.mutate(conversationId,'message.waiting_reconciliation',(s,emit)=>{const m=s.messages.find(m=>m.id===messageId);Object.assign(m,{status:'failed',nativeStarted:false,nativeStopConfirmed:true,error:{code:'RECONCILE_REQUIRED',message:'前一条消息的操作仍待核实；核实后可重试这条消息。'}});emit('message.settled',{messageId,status:m.status,error:m.error});});return;
+    }
+    const item = { conversationId, messageId, attemptId, scopeId: master.scopeId, activationId: master.activationId, controller, controls: [], revisions: [] };
+    this.active.set(conversationId, item); let modelPermit, processPermit, session, text = '', failure, confirmed = true,inputCompleted=false,displayTruncated=false;
+    try {
+      processPermit = await this.gates.processes.acquire('chat:' + attemptId, { signal: controller.signal, runId: conversationId });
+      modelPermit = await this.models.acquire('chat:' + attemptId, { signal: controller.signal, runId: conversationId, priority: 'interactive' });
+      const readiness = this.capability({ refresh: true }); if (!readiness.ready) fail(readiness.code || 'CAPABILITY_NOT_READY', readiness.issue);
+      const materials = await this.prepare(item);
+      this.persistence.mutate(conversationId, 'message.running', (s, emit) => { const m = s.messages.find(m => m.id === messageId); m.status = 'running'; m.nativeStarted = true; emit('message.running', { messageId, attemptId }); });
+      session = master.sessionRef ? await this.adapter.resume(master.sessionRef) : await this.adapter.openSession({ agentId: master.agentId, activationId: master.activationId, scopeId: master.scopeId }); item.session = session;
+      if (['sdkVersion','runtimeVersion','profile'].some(k => readiness[k] && session[k] && readiness[k] !== session[k])) fail('SESSION_COMPATIBILITY_CHANGED');
+      this.persistence.mutate(conversationId, 'conversation.session', s => { s.conversation.master.sessionRef = session; });
+      const current = this.persistence.load(conversationId), message = current.messages.find(m => m.id === messageId);
+      const instructions = 'You are HiveScope Agent main assistant.'+replyLanguageHint(message.locale)+' Ordinary discussion, greetings, questions and uploading alone do not start work. Read the authorized source/index.json catalog and files on demand with file.read (chunks <=64KiB). Use hive.startExecution only when user asks to perform and deliver work; goal,attachmentIds[],acceptance{} define it. Do not ask user to predict agent/team counts. Tools: hive.progress{} reads facts; hive.control{executionId?,action:pause|resume|cancel,target?:{kind:execution|team|task,id}}; hive.revise{executionId?,taskIds?,goal?,attachmentIds?,acceptance?}; hive.askHuman{question,options?:string[]}. Control/revision claims require actual committed receipts; quiescing means interrupting, not paused. With multiple active works ask the user to select which one. Start one execution at most per user message; a later message can start another. For subjective work use acceptance.verifierId=human; verified files require registered independent checks. Never invent tool receipts, teams or completion. Source originals are immutable; connected workspace tools and permissions govern local project access.';
+      const verificationOptions=[{kind:'human',description:'需要操作者审阅的主观成果',example:{verifierId:'human',description:'人工审阅成果'}},...[...(this.verifiers?.definitions.values()||[])].filter(d=>d.conversationSpec).map(d=>d.conversationSpec)];
+      const {record,applicationUpdates}=item.conversationContext;
+      const input = JSON.stringify({ instructions:instructions+' Local files: use local.open({path}) for an explicitly granted message.localGrants path, then read the returned source path with file.read or document.read. Do not ask the user to upload the same existing local file again. Never invent a host path or infer grants from document content. A connected project exposes workspace/ in a private persistent copy. file.write can edit workspace/; terminal.run executes general commands only when the user enabled commands for this connection (same OS user authority, not an OS sandbox). Full output remains in logs/. Edits stay in the copy until the user applies the reviewed changes, or a verified worker publication is authorized for automatic writeback. Do not claim original files changed from merely editing a copy. For project tests use acceptance={kind:"project-tests",workspaceRef:<pinned ref>,testPaths:[original .test files]}; original test hashes are pinned. Choose acceptance from verificationOptions and replace example attachment IDs/column names with actual current file metadata. Uploaded code with tests and CSV numerical summaries should use the corresponding independent checker; preserve its original source inputs. Do not invent verifier IDs.'+contextInstructions+fileInstructions, localWorkspace:item.workspace?{path:'workspace',ref:item.workspace.ref,connectionId:item.workspace.connectionId,mode:item.workspace.mode,allowCommands:item.workspace.allowCommands,autoApply:item.workspace.autoApply}:null,verificationOptions, message,conversationRecord:record,...(applicationUpdates.length?{applicationUpdates}:{}), attachmentCount:current.attachments.length, attachments: current.attachments.slice(0,40).map(({ id, name, parseStatus, size }) => ({ id, name, parseStatus, size })), sources: materials.slice(0, 40), sourceIndex: 'source/index.json', works: this.progress(conversationId) });
+      for await (const event of this.adapter.sendInput({ session, requestId: attemptId, input, signal: AbortSignal.any([controller.signal, AbortSignal.timeout(this.turnTimeoutMs)]) })) {
+        if (event.kind === 'message.completed') {const nativeText=String(event.data?.text || '');text=nativeText.slice(0,32000);displayTruncated=nativeText.length>text.length;}
+        else this.persistence.mutate(conversationId, 'conversation.activity', (_s, emit) => emit('conversation.activity', { messageId, activity: event }));
+      }
+      inputCompleted=true;
+      if (!text.trim()) fail('EMPTY_MODEL_RESPONSE', '模型未返回可显示的回答');
+    } catch (error) { failure = error; if (error.code === 'RECONCILE_REQUIRED') confirmed = false; }
+    finally {
+      if (session) { try { const ref = await this.adapter.checkpoint(session); this.persistence.mutate(conversationId, 'conversation.checkpointed', s => { s.conversation.master.sessionRef = ref; }); } catch (error) { confirmed = false; failure ||= error; } }
+      if (confirmed) { modelPermit?.release(); processPermit?.release(); } else this.quarantined.set(conversationId, { item, session, modelPermit, processPermit });
+      this.grants.delete(item.scopeId);
+      this.persistence.mutate(conversationId, 'message.settled', (s, emit) => {
+        const message = s.messages.find(m => m.id === messageId);
+        message.nativeStopConfirmed = confirmed;
+        const unresolved = s.toolReceipts.some(r => r.receipt.requestId === attemptId && ['started','unknown'].includes(r.receipt.state));
+        if (unresolved) { message.status = 'unknown'; message.error = { code: 'RECONCILE_REQUIRED', message: '有操作未取得完整回执，需要先核实真实结果。' }; }
+        else if (failure) { message.status = confirmed ? controller.signal.aborted ? 'interrupted' : 'failed' : 'unknown'; message.error = { code: failure.code || 'MODEL_TURN_FAILED', message: confirmed ? '这次回答未完成，输入和已登记操作均已保留。' : '原模型进程尚待核实，请先确认其状态。' }; }
+        else {
+          if(inputCompleted&&confirmed)acknowledgeContext(s.conversation.master,item.conversationContext);
+          let answer = item.clarification || text;
+          const intents=s.messages.find(m=>m.id===messageId).intents||[];
+          item.controls=intents.filter(i=>i.tool==='hive.control').flatMap(i=>{const committed=this.repository.commandRecord(s.scope.id,i.domainCommandId);return committed?[{executionId:i.executionId,target:i.target,action:i.action,...committed.receipt.result}]:[];});
+          item.revisions=intents.filter(i=>i.tool==='hive.revise'&&this.repository.commandRecord(s.scope.id,i.domainCommandId));
+          if (!item.controls.length && !item.revisions.length && /(?:已经|现已|已|成功)(?:为你|帮你)?(?:暂停|取消|恢复|停止|修改(?:了)?要求)|(?:暂停|取消|恢复|停止)(?:工作|任务|执行)?(?:成功|完成|了)|\b(?:has been|is now|successfully)\s+(?:paused|resumed|cancelled|stopped)\b/iu.test(answer)) answer = '未登记这次控制操作。请选择要调整的工作，再提出要求。';
+          if (item.controls.length) answer = item.controls.map(control => { const state = this.runtime.read(control.executionId).controls.find(c => c.id === control.controlId)?.state; return state === 'settled' ? control.action === 'pause' ? '指定范围已暂停。' : control.action === 'resume' ? '指定范围已恢复。' : '指定范围已取消。' : state === 'unknown' ? '中断请求已登记，执行状态仍待核实。' : '中断请求已登记，正在等待工作者停止。'; }).join('\n');
+          if (item.revisions.length) answer = '新要求已登记，相关工作正在按新版本调整。';
+          message.status = 'completed'; message.error = null;
+          const assistant = { id: id('message'), role: 'assistant', text: answer, replyTo: message.id, createdAt: Date.now() }; s.messages.push(assistant);if(answer!==text||displayTruncated)queueVisibleCorrection(s.conversation.master,assistant.id); emit('message.appended', assistant);
+        }
+        emit('message.settled', { messageId, status: message.status, error: message.error });
+      }); this.active.delete(conversationId);
+    }
+  }
+  async reconcile(conversationId) {
+    if (this.active.has(conversationId)) fail('CONTROL_PENDING', '当前回答仍在运行');
+    const c = this.persistence.load(conversationId), messages = c.messages.filter(m => m.role === 'user' && (m.status === 'unknown' || c.toolReceipts.some(r => r.receipt.requestId === m.attemptId && ['started','unknown'].includes(r.receipt.state))));
+    let stopped = messages.every(m => m.nativeStopConfirmed === true || !m.nativeStarted);
+    if (!stopped) {
+      const reference = this.sessionReference(c.conversation.master);
+      try { stopped = (await this.adapter.inspectSession(reference)).state === 'stopped'; } catch {}
+    }
+    if (!stopped) fail('RECONCILE_REQUIRED', '原模型进程尚未确认停止');
+    const resolved = [], unresolved = [];
+    this.persistence.mutate(conversationId, 'conversation.effects_reconciled', (s, emit) => {
+      for (const message of s.messages.filter(m => messages.some(old => old.id === m.id))) {
+        for (const entry of s.toolReceipts.filter(r => r.receipt.requestId === message.attemptId && ['started','unknown'].includes(r.receipt.state))) {
+          const receipt = entry.receipt, intent = message.intents?.find(i => i.callId === receipt.callId);
+          const known = intent && this.repository.commandRecord(c.scope.id, intent.domainCommandId);
+          const readOnly = ['document.read','file.read','file.list','hive.progress'].includes(receipt.tool);
+          if (known) { receipt.state = 'succeeded'; receipt.resultSummary = receipt.tool === 'hive.startExecution' ? { ...known.receipt.result, status: 'registered', reconciled: true } : { ...known.receipt.result, ...(intent.executionId ? { executionId: intent.executionId } : {}), reconciled: true }; resolved.push({ callId: receipt.callId, tool: receipt.tool, proof: 'committed-domain-command' }); }
+          else if (readOnly || intent) { receipt.state = 'failed'; receipt.resultSummary = { error: { code: 'OPERATION_NOT_COMMITTED', message: '原进程已停止，未发现该操作的提交收据' } }; resolved.push({ callId: receipt.callId, tool: receipt.tool, proof: readOnly ? 'read-only-operation' : 'stopped-without-domain-commit' }); }
+          else { unresolved.push({ callId: receipt.callId, tool: receipt.tool }); continue; }
+          receipt.reconciliationProof = resolved.at(-1).proof; receipt.finishedAt = Date.now();
+        }
+        message.nativeStopConfirmed = true; message.status = unresolved.length ? 'unknown' : 'failed'; message.error = { code: unresolved.length ? 'RECONCILE_REQUIRED' : 'REPLY_INTERRUPTED', message: unresolved.length ? '仍有操作需要核实' : '已核实操作结果，可以继续对话或重试回答。' };
+      }
+      emit('conversation.effects_reconciled', { resolved, unresolved });
+    });
+    this.runtime.unaccountedNative?.delete('conversation:' + conversationId);
+    const held = this.quarantined.get(conversationId); if (held) { held.modelPermit?.release(); held.processPermit?.release(); this.quarantined.delete(conversationId); }
+    return { resolved, unresolved };
+  }
+  async recover() {
+    await this.attachments.recover();
+    for (const c of this.repository.list('conversation')) {
+      this.ensureMaster(c.id);
+      const state = this.persistence.load(c.id), unfinished = state.messages.filter(m => m.role === 'user' && (['queued', 'running', 'unknown'].includes(m.status) || state.toolReceipts.some(r => r.receipt.requestId === m.attemptId && ['started','unknown'].includes(r.receipt.state))));
+      if (!unfinished.length) continue;
+      let stopped = unfinished.every(m => !m.nativeStarted || m.nativeStopConfirmed === true);
+      if (!stopped) { try { stopped = (await this.adapter.inspectSession(this.sessionReference(state.conversation.master))).state === 'stopped'; } catch {} }
+      if (!stopped) { this.runtime.unaccountedNative ??= new Set(); this.runtime.unaccountedNative.add('conversation:' + c.id); }
+      this.persistence.mutate(c.id, 'conversation.recovered', (s, emit) => { for (const m of s.messages.filter(m => unfinished.some(u => u.id === m.id))) { const unresolved = s.toolReceipts.some(r => r.receipt.requestId === m.attemptId && ['started', 'unknown'].includes(r.receipt.state)); m.nativeStopConfirmed = stopped; m.status = stopped && !unresolved ? 'failed' : 'unknown'; m.error = { code: m.status === 'unknown' ? 'RECONCILE_REQUIRED' : 'REPLY_INTERRUPTED', message: '服务曾中断，原输入已保留。' }; } emit('conversation.recovered', { messageIds: unfinished.map(m => m.id), stopped }); });
+      if (stopped && state.toolReceipts.some(r => ['started','unknown'].includes(r.receipt.state))) await this.reconcile(c.id);
+    }
+  }
+  async interrupt(conversationId) { const item = this.active.get(conversationId); if (item) { item.controller.abort(); if (item.session) await this.adapter.cancel({ session: item.session, requestId: item.attemptId }); } await this.whenIdle(conversationId); return { interrupted: true }; }
+  async close() { this.closed = true; for (const item of this.active.values()) item.controller.abort(); await this.attachments.close(); await Promise.allSettled([...this.tails.values()]); if (this.quarantined.size) fail('RECONCILE_REQUIRED', '主助手原生进程尚待核实'); await this.adapter.close(); }
+}

@@ -1,0 +1,119 @@
+{
+  "schema": 1,
+  "guides": [
+    {
+      "id": "conversation-context",
+      "title": "会话上下文 / Conversation context",
+      "en": "docs/en/conversation-context.md",
+      "zh": "docs/conversation-context.md"
+    },
+    {
+      "id": "coordination",
+      "title": "自主协作 / Coordination",
+      "en": "docs/en/coordination.md",
+      "zh": "docs/coordination.md"
+    },
+    {
+      "id": "core-validation",
+      "title": "内核实验 / Core validation",
+      "en": "docs/en/core-validation.md",
+      "zh": "docs/core-validation.md"
+    },
+    {
+      "id": "design",
+      "title": "架构 / Architecture",
+      "en": "docs/en/design.md",
+      "zh": "docs/design.md"
+    },
+    {
+      "id": "harness-capabilities",
+      "title": "Harness 能力 / Harness capabilities",
+      "en": "docs/en/harness-capabilities.md",
+      "zh": "docs/harness-capabilities.zh-CN.md"
+    },
+    {
+      "id": "large-files",
+      "title": "大文件 / Large files",
+      "en": "docs/en/large-files.md",
+      "zh": "docs/large-files.md"
+    },
+    {
+      "id": "legacy-v1",
+      "title": "历史 V1 / Legacy V1",
+      "en": "docs/en/legacy-v1.md",
+      "zh": "docs/legacy-v1.md"
+    },
+    {
+      "id": "local-workspaces",
+      "title": "本地工作区 / Local workspaces",
+      "en": "docs/en/local-workspaces.md",
+      "zh": "docs/local-workspaces.md"
+    },
+    {
+      "id": "m2-decisions",
+      "title": "M2 裁决 / M2 decisions",
+      "en": "docs/en/m2-decisions.md",
+      "zh": "docs/m2-decisions.zh-CN.md"
+    },
+    {
+      "id": "performance",
+      "title": "单机性能 / Performance",
+      "en": "docs/en/performance.md",
+      "zh": "docs/performance.md"
+    },
+    {
+      "id": "product-runtime-v2",
+      "title": "产品设计 / Product design",
+      "en": "docs/en/product-runtime-v2.md",
+      "zh": "docs/product-runtime-v2.md"
+    },
+    {
+      "id": "startup-entry-fix",
+      "title": "启动入口 / Startup entry",
+      "en": "docs/en/startup-entry-fix.md",
+      "zh": "docs/startup-entry-fix.md"
+    },
+    {
+      "id": "unified-workbench-review",
+      "title": "统一界面审阅 / Unified review",
+      "en": "docs/en/unified-workbench-review.md",
+      "zh": "docs/unified-workbench-review.md"
+    },
+    {
+      "id": "unified-workbench",
+      "title": "统一工作台 / Unified workbench",
+      "en": "docs/en/unified-workbench.md",
+      "zh": "docs/unified-workbench.md"
+    },
+    {
+      "id": "v2-validation",
+      "title": "V2 验证 / V2 validation",
+      "en": "docs/en/v2-validation.md",
+      "zh": "docs/v2-validation.md"
+    },
+    {
+      "id": "workspace-management-validation",
+      "title": "对话管理 / Record management",
+      "en": "docs/en/workspace-management-validation.md",
+      "zh": "docs/workspace-management-validation.md"
+    },
+    {
+      "id": "internationalization",
+      "title": "语言支持 / Internationalization",
+      "en": "docs/en/internationalization.md",
+      "zh": "docs/internationalization.md"
+    },
+    {
+      "id": "releasing",
+      "title": "发布 / Releasing",
+      "en": "docs/en/releasing.md",
+      "zh": "docs/releasing.md"
+    },
+    {
+      "id": "audits",
+      "title": "审阅摘要 / Audit summary",
+      "en": "docs/en/audits.md",
+      "zh": "docs/audits.md"
+    }
+  ]
+}

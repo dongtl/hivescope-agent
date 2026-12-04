@@ -1,0 +1,1924 @@
+{
+  "schema": 1,
+  "scope": "Source-only project release; dependencies are installed separately. Declarations are not a full binary-closure clearance.",
+  "npm": [
+    {
+      "name": "@esbuild/aix-ppc64",
+      "version": "0.28.2",
+      "declaredLicense": "MIT",
+      "lockPath": "node_modules/@esbuild/aix-ppc64",
+      "development": true,
+      "optional": true,
+      "documents": [],
+      "textAvailability": "not-installed-optional-or-platform-package"
+    },
+    {
+      "name": "@esbuild/android-arm",
+      "version": "0.28.2",
+      "declaredLicense": "MIT",
+      "lockPath": "node_modules/@esbuild/android-arm",
+      "development": true,
+      "optional": true,
+      "documents": [],
+      "textAvailability": "not-installed-optional-or-platform-package"
+    },
+    {
+      "name": "@esbuild/android-arm64",
+      "version": "0.28.2",
+      "declaredLicense": "MIT",
+      "lockPath": "node_modules/@esbuild/android-arm64",
+      "development": true,
+      "optional": true,
+      "documents": [],
+      "textAvailability": "not-installed-optional-or-platform-package"
+    },
+    {
+      "name": "@esbuild/android-x64",
+      "version": "0.28.2",
+      "declaredLicense": "MIT",
+      "lockPath": "node_modules/@esbuild/android-x64",
+      "development": true,
+      "optional": true,
+      "documents": [],
+      "textAvailability": "not-installed-optional-or-platform-package"
+    },
+    {
+      "name": "@esbuild/darwin-arm64",
+      "version": "0.28.2",
+      "declaredLicense": "MIT",
+      "lockPath": "node_modules/@esbuild/darwin-arm64",
+      "development": true,
+      "optional": true,
+      "documents": [],
+      "textAvailability": "not-installed-optional-or-platform-package"
+    },
+    {
+      "name": "@esbuild/darwin-x64",
+      "version": "0.28.2",
+      "declaredLicense": "MIT",
+      "lockPath": "node_modules/@esbuild/darwin-x64",
+      "development": true,
+      "optional": true,
+      "documents": [],
+      "textAvailability": "not-installed-optional-or-platform-package"
+    },
+    {
+      "name": "@esbuild/freebsd-arm64",
+      "version": "0.28.2",
+      "declaredLicense": "MIT",
+      "lockPath": "node_modules/@esbuild/freebsd-arm64",
+      "development": true,
+      "optional": true,
+      "documents": [],
+      "textAvailability": "not-installed-optional-or-platform-package"
+    },
+    {
+      "name": "@esbuild/freebsd-x64",
+      "version": "0.28.2",
+      "declaredLicense": "MIT",
+      "lockPath": "node_modules/@esbuild/freebsd-x64",
+      "development": true,
+      "optional": true,
+      "documents": [],
+      "textAvailability": "not-installed-optional-or-platform-package"
+    },
+    {
+      "name": "@esbuild/linux-arm",
+      "version": "0.28.2",
+      "declaredLicense": "MIT",
+      "lockPath": "node_modules/@esbuild/linux-arm",
+      "development": true,
+      "optional": true,
+      "documents": [],
+      "textAvailability": "not-installed-optional-or-platform-package"
+    },
+    {
+      "name": "@esbuild/linux-arm64",
+      "version": "0.28.2",
+      "declaredLicense": "MIT",
+      "lockPath": "node_modules/@esbuild/linux-arm64",
+      "development": true,
+      "optional": true,
+      "documents": [],
+      "textAvailability": "not-installed-optional-or-platform-package"
+    },
+    {
+      "name": "@esbuild/linux-ia32",
+      "version": "0.28.2",
+      "declaredLicense": "MIT",
+      "lockPath": "node_modules/@esbuild/linux-ia32",
+      "development": true,
+      "optional": true,
+      "documents": [],
+      "textAvailability": "not-installed-optional-or-platform-package"
+    },
+    {
+      "name": "@esbuild/linux-loong64",
+      "version": "0.28.2",
+      "declaredLicense": "MIT",
+      "lockPath": "node_modules/@esbuild/linux-loong64",
+      "development": true,
+      "optional": true,
+      "documents": [],
+      "textAvailability": "not-installed-optional-or-platform-package"
+    },
+    {
+      "name": "@esbuild/linux-mips64el",
+      "version": "0.28.2",
+      "declaredLicense": "MIT",
+      "lockPath": "node_modules/@esbuild/linux-mips64el",
+      "development": true,
+      "optional": true,
+      "documents": [],
+      "textAvailability": "not-installed-optional-or-platform-package"
+    },
+    {
+      "name": "@esbuild/linux-ppc64",
+      "version": "0.28.2",
+      "declaredLicense": "MIT",
+      "lockPath": "node_modules/@esbuild/linux-ppc64",
+      "development": true,
+      "optional": true,
+      "documents": [],
+      "textAvailability": "not-installed-optional-or-platform-package"
+    },
+    {
+      "name": "@esbuild/linux-riscv64",
+      "version": "0.28.2",
+      "declaredLicense": "MIT",
+      "lockPath": "node_modules/@esbuild/linux-riscv64",
+      "development": true,
+      "optional": true,
+      "documents": [],
+      "textAvailability": "not-installed-optional-or-platform-package"
+    },
+    {
+      "name": "@esbuild/linux-s390x",
+      "version": "0.28.2",
+      "declaredLicense": "MIT",
+      "lockPath": "node_modules/@esbuild/linux-s390x",
+      "development": true,
+      "optional": true,
+      "documents": [],
+      "textAvailability": "not-installed-optional-or-platform-package"
+    },
+    {
+      "name": "@esbuild/linux-x64",
+      "version": "0.28.2",
+      "declaredLicense": "MIT",
+      "lockPath": "node_modules/@esbuild/linux-x64",
+      "development": true,
+      "optional": true,
+      "documents": [],
+      "textAvailability": "not-installed-optional-or-platform-package"
+    },
+    {
+      "name": "@esbuild/netbsd-arm64",
+      "version": "0.28.2",
+      "declaredLicense": "MIT",
+      "lockPath": "node_modules/@esbuild/netbsd-arm64",
+      "development": true,
+      "optional": true,
+      "documents": [],
+      "textAvailability": "not-installed-optional-or-platform-package"
+    },
+    {
+      "name": "@esbuild/netbsd-x64",
+      "version": "0.28.2",
+      "declaredLicense": "MIT",
+      "lockPath": "node_modules/@esbuild/netbsd-x64",
+      "development": true,
+      "optional": true,
+      "documents": [],
+      "textAvailability": "not-installed-optional-or-platform-package"
+    },
+    {
+      "name": "@esbuild/openbsd-arm64",
+      "version": "0.28.2",
+      "declaredLicense": "MIT",
+      "lockPath": "node_modules/@esbuild/openbsd-arm64",
+      "development": true,
+      "optional": true,
+      "documents": [],
+      "textAvailability": "not-installed-optional-or-platform-package"
+    },
+    {
+      "name": "@esbuild/openbsd-x64",
+      "version": "0.28.2",
+      "declaredLicense": "MIT",
+      "lockPath": "node_modules/@esbuild/openbsd-x64",
+      "development": true,
+      "optional": true,
+      "documents": [],
+      "textAvailability": "not-installed-optional-or-platform-package"
+    },
+    {
+      "name": "@esbuild/openharmony-arm64",
+      "version": "0.28.2",
+      "declaredLicense": "MIT",
+      "lockPath": "node_modules/@esbuild/openharmony-arm64",
+      "development": true,
+      "optional": true,
+      "documents": [],
+      "textAvailability": "not-installed-optional-or-platform-package"
+    },
+    {
+      "name": "@esbuild/sunos-x64",
+      "version": "0.28.2",
+      "declaredLicense": "MIT",
+      "lockPath": "node_modules/@esbuild/sunos-x64",
+      "development": true,
+      "optional": true,
+      "documents": [],
+      "textAvailability": "not-installed-optional-or-platform-package"
+    },
+    {
+      "name": "@esbuild/win32-arm64",
+      "version": "0.28.2",
+      "declaredLicense": "MIT",
+      "lockPath": "node_modules/@esbuild/win32-arm64",
+      "development": true,
+      "optional": true,
+      "documents": [],
+      "textAvailability": "not-installed-optional-or-platform-package"
+    },
+    {
+      "name": "@esbuild/win32-ia32",
+      "version": "0.28.2",
+      "declaredLicense": "MIT",
+      "lockPath": "node_modules/@esbuild/win32-ia32",
+      "development": true,
+      "optional": true,
+      "documents": [],
+      "textAvailability": "not-installed-optional-or-platform-package"
+    },
+    {
+      "name": "@esbuild/win32-x64",
+      "version": "0.28.2",
+      "declaredLicense": "MIT",
+      "lockPath": "node_modules/@esbuild/win32-x64",
+      "development": true,
+      "optional": true,
+      "documents": [],
+      "textAvailability": "no-top-level-document-found"
+    },
+    {
+      "name": "@jridgewell/gen-mapping",
+      "version": "0.3.13",
+      "declaredLicense": "MIT",
+      "lockPath": "node_modules/@jridgewell/gen-mapping",
+      "development": true,
+      "optional": false,
+      "documents": [
+        "third_party/licenses/npm/_jridgewell_gen-mapping-0.3.13/LICENSE"
+      ],
+      "textAvailability": "archived"
+    },
+    {
+      "name": "@jridgewell/remapping",
+      "version": "2.3.5",
+      "declaredLicense": "MIT",
+      "lockPath": "node_modules/@jridgewell/remapping",
+      "development": true,
+      "optional": false,
+      "documents": [
+        "third_party/licenses/npm/_jridgewell_remapping-2.3.5/LICENSE"
+      ],
+      "textAvailability": "archived"
+    },
+    {
+      "name": "@jridgewell/resolve-uri",
+      "version": "3.1.3",
+      "declaredLicense": "MIT",
+      "lockPath": "node_modules/@jridgewell/resolve-uri",
+      "development": true,
+      "optional": false,
+      "documents": [
+        "third_party/licenses/npm/_jridgewell_resolve-uri-3.1.3/LICENSE"
+      ],
+      "textAvailability": "archived"
+    },
+    {
+      "name": "@jridgewell/sourcemap-codec",
+      "version": "1.6.0",
+      "declaredLicense": "MIT",
+      "lockPath": "node_modules/@jridgewell/sourcemap-codec",
+      "development": true,
+      "optional": false,
+      "documents": [
+        "third_party/licenses/npm/_jridgewell_sourcemap-codec-1.6.0/LICENSE"
+      ],
+      "textAvailability": "archived"
+    },
+    {
+      "name": "@jridgewell/trace-mapping",
+      "version": "0.3.31",
+      "declaredLicense": "MIT",
+      "lockPath": "node_modules/@jridgewell/trace-mapping",
+      "development": true,
+      "optional": false,
+      "documents": [
+        "third_party/licenses/npm/_jridgewell_trace-mapping-0.3.31/LICENSE"
+      ],
+      "textAvailability": "archived"
+    },
+    {
+      "name": "@rollup/rollup-android-arm-eabi",
+      "version": "4.69.1",
+      "declaredLicense": "MIT",
+      "lockPath": "node_modules/@rollup/rollup-android-arm-eabi",
+      "development": true,
+      "optional": true,
+      "documents": [],
+      "textAvailability": "not-installed-optional-or-platform-package"
+    },
+    {
+      "name": "@rollup/rollup-android-arm64",
+      "version": "4.69.1",
+      "declaredLicense": "MIT",
+      "lockPath": "node_modules/@rollup/rollup-android-arm64",
+      "development": true,
+      "optional": true,
+      "documents": [],
+      "textAvailability": "not-installed-optional-or-platform-package"
+    },
+    {
+      "name": "@rollup/rollup-android-x64",
+      "version": "4.69.1",
+      "declaredLicense": "MIT",
+      "lockPath": "node_modules/@rollup/rollup-android-x64",
+      "development": true,
+      "optional": true,
+      "documents": [],
+      "textAvailability": "not-installed-optional-or-platform-package"
+    },
+    {
+      "name": "@rollup/rollup-darwin-arm64",
+      "version": "4.69.1",
+      "declaredLicense": "MIT",
+      "lockPath": "node_modules/@rollup/rollup-darwin-arm64",
+      "development": true,
+      "optional": true,
+      "documents": [],
+      "textAvailability": "not-installed-optional-or-platform-package"
+    },
+    {
+      "name": "@rollup/rollup-darwin-x64",
+      "version": "4.69.1",
+      "declaredLicense": "MIT",
+      "lockPath": "node_modules/@rollup/rollup-darwin-x64",
+      "development": true,
+      "optional": true,
+      "documents": [],
+      "textAvailability": "not-installed-optional-or-platform-package"
+    },
+    {
+      "name": "@rollup/rollup-freebsd-arm64",
+      "version": "4.69.1",
+      "declaredLicense": "MIT",
+      "lockPath": "node_modules/@rollup/rollup-freebsd-arm64",
+      "development": true,
+      "optional": true,
+      "documents": [],
+      "textAvailability": "not-installed-optional-or-platform-package"
+    },
+    {
+      "name": "@rollup/rollup-freebsd-x64",
+      "version": "4.69.1",
+      "declaredLicense": "MIT",
+      "lockPath": "node_modules/@rollup/rollup-freebsd-x64",
+      "development": true,
+      "optional": true,
+      "documents": [],
+      "textAvailability": "not-installed-optional-or-platform-package"
+    },
+    {
+      "name": "@rollup/rollup-linux-arm-gnueabihf",
+      "version": "4.69.1",
+      "declaredLicense": "MIT",
+      "lockPath": "node_modules/@rollup/rollup-linux-arm-gnueabihf",
+      "development": true,
+      "optional": true,
+      "documents": [],
+      "textAvailability": "not-installed-optional-or-platform-package"
+    },
+    {
+      "name": "@rollup/rollup-linux-arm-musleabihf",
+      "version": "4.69.1",
+      "declaredLicense": "MIT",
+      "lockPath": "node_modules/@rollup/rollup-linux-arm-musleabihf",
+      "development": true,
+      "optional": true,
+      "documents": [],
+      "textAvailability": "not-installed-optional-or-platform-package"
+    },
+    {
+      "name": "@rollup/rollup-linux-arm64-gnu",
+      "version": "4.69.1",
+      "declaredLicense": "MIT",
+      "lockPath": "node_modules/@rollup/rollup-linux-arm64-gnu",
+      "development": true,
+      "optional": true,
+      "documents": [],
+      "textAvailability": "not-installed-optional-or-platform-package"
+    },
+    {
+      "name": "@rollup/rollup-linux-arm64-musl",
+      "version": "4.69.1",
+      "declaredLicense": "MIT",
+      "lockPath": "node_modules/@rollup/rollup-linux-arm64-musl",
+      "development": true,
+      "optional": true,
+      "documents": [],
+      "textAvailability": "not-installed-optional-or-platform-package"
+    },
+    {
+      "name": "@rollup/rollup-linux-loong64-gnu",
+      "version": "4.69.1",
+      "declaredLicense": "MIT",
+      "lockPath": "node_modules/@rollup/rollup-linux-loong64-gnu",
+      "development": true,
+      "optional": true,
+      "documents": [],
+      "textAvailability": "not-installed-optional-or-platform-package"
+    },
+    {
+      "name": "@rollup/rollup-linux-loong64-musl",
+      "version": "4.69.1",
+      "declaredLicense": "MIT",
+      "lockPath": "node_modules/@rollup/rollup-linux-loong64-musl",
+      "development": true,
+      "optional": true,
+      "documents": [],
+      "textAvailability": "not-installed-optional-or-platform-package"
+    },
+    {
+      "name": "@rollup/rollup-linux-ppc64-gnu",
+      "version": "4.69.1",
+      "declaredLicense": "MIT",
+      "lockPath": "node_modules/@rollup/rollup-linux-ppc64-gnu",
+      "development": true,
+      "optional": true,
+      "documents": [],
+      "textAvailability": "not-installed-optional-or-platform-package"
+    },
+    {
+      "name": "@rollup/rollup-linux-ppc64-musl",
+      "version": "4.69.1",
+      "declaredLicense": "MIT",
+      "lockPath": "node_modules/@rollup/rollup-linux-ppc64-musl",
+      "development": true,
+      "optional": true,
+      "documents": [],
+      "textAvailability": "not-installed-optional-or-platform-package"
+    },
+    {
+      "name": "@rollup/rollup-linux-riscv64-gnu",
+      "version": "4.69.1",
+      "declaredLicense": "MIT",
+      "lockPath": "node_modules/@rollup/rollup-linux-riscv64-gnu",
+      "development": true,
+      "optional": true,
+      "documents": [],
+      "textAvailability": "not-installed-optional-or-platform-package"
+    },
+    {
+      "name": "@rollup/rollup-linux-riscv64-musl",
+      "version": "4.69.1",
+      "declaredLicense": "MIT",
+      "lockPath": "node_modules/@rollup/rollup-linux-riscv64-musl",
+      "development": true,
+      "optional": true,
+      "documents": [],
+      "textAvailability": "not-installed-optional-or-platform-package"
+    },
+    {
+      "name": "@rollup/rollup-linux-s390x-gnu",
+      "version": "4.69.1",
+      "declaredLicense": "MIT",
+      "lockPath": "node_modules/@rollup/rollup-linux-s390x-gnu",
+      "development": true,
+      "optional": true,
+      "documents": [],
+      "textAvailability": "not-installed-optional-or-platform-package"
+    },
+    {
+      "name": "@rollup/rollup-linux-x64-gnu",
+      "version": "4.69.1",
+      "declaredLicense": "MIT",
+      "lockPath": "node_modules/@rollup/rollup-linux-x64-gnu",
+      "development": true,
+      "optional": true,
+      "documents": [],
+      "textAvailability": "not-installed-optional-or-platform-package"
+    },
+    {
+      "name": "@rollup/rollup-linux-x64-musl",
+      "version": "4.69.1",
+      "declaredLicense": "MIT",
+      "lockPath": "node_modules/@rollup/rollup-linux-x64-musl",
+      "development": true,
+      "optional": true,
+      "documents": [],
+      "textAvailability": "not-installed-optional-or-platform-package"
+    },
+    {
+      "name": "@rollup/rollup-openbsd-x64",
+      "version": "4.69.1",
+      "declaredLicense": "MIT",
+      "lockPath": "node_modules/@rollup/rollup-openbsd-x64",
+      "development": true,
+      "optional": true,
+      "documents": [],
+      "textAvailability": "not-installed-optional-or-platform-package"
+    },
+    {
+      "name": "@rollup/rollup-openharmony-arm64",
+      "version": "4.69.1",
+      "declaredLicense": "MIT",
+      "lockPath": "node_modules/@rollup/rollup-openharmony-arm64",
+      "development": true,
+      "optional": true,
+      "documents": [],
+      "textAvailability": "not-installed-optional-or-platform-package"
+    },
+    {
+      "name": "@rollup/rollup-win32-arm64-msvc",
+      "version": "4.69.1",
+      "declaredLicense": "MIT",
+      "lockPath": "node_modules/@rollup/rollup-win32-arm64-msvc",
+      "development": true,
+      "optional": true,
+      "documents": [],
+      "textAvailability": "not-installed-optional-or-platform-package"
+    },
+    {
+      "name": "@rollup/rollup-win32-ia32-msvc",
+      "version": "4.69.1",
+      "declaredLicense": "MIT",
+      "lockPath": "node_modules/@rollup/rollup-win32-ia32-msvc",
+      "development": true,
+      "optional": true,
+      "documents": [],
+      "textAvailability": "not-installed-optional-or-platform-package"
+    },
+    {
+      "name": "@rollup/rollup-win32-x64-gnu",
+      "version": "4.69.1",
+      "declaredLicense": "MIT",
+      "lockPath": "node_modules/@rollup/rollup-win32-x64-gnu",
+      "development": true,
+      "optional": true,
+      "documents": [
+        "third_party/licenses/npm/_rollup_rollup-win32-x64-gnu-4.69.1/LICENSE.md"
+      ],
+      "textAvailability": "archived"
+    },
+    {
+      "name": "@rollup/rollup-win32-x64-msvc",
+      "version": "4.69.1",
+      "declaredLicense": "MIT",
+      "lockPath": "node_modules/@rollup/rollup-win32-x64-msvc",
+      "development": true,
+      "optional": true,
+      "documents": [
+        "third_party/licenses/npm/_rollup_rollup-win32-x64-msvc-4.69.1/LICENSE.md"
+      ],
+      "textAvailability": "archived"
+    },
+    {
+      "name": "@tailwindcss/node",
+      "version": "4.3.5",
+      "declaredLicense": "MIT",
+      "lockPath": "node_modules/@tailwindcss/node",
+      "development": true,
+      "optional": false,
+      "documents": [
+        "third_party/licenses/npm/_tailwindcss_node-4.3.5/LICENSE"
+      ],
+      "textAvailability": "archived"
+    },
+    {
+      "name": "@tailwindcss/oxide",
+      "version": "4.3.5",
+      "declaredLicense": "MIT",
+      "lockPath": "node_modules/@tailwindcss/oxide",
+      "development": true,
+      "optional": false,
+      "documents": [
+        "third_party/licenses/npm/_tailwindcss_oxide-4.3.5/LICENSE"
+      ],
+      "textAvailability": "archived"
+    },
+    {
+      "name": "@tailwindcss/oxide-android-arm64",
+      "version": "4.3.5",
+      "declaredLicense": "MIT",
+      "lockPath": "node_modules/@tailwindcss/oxide-android-arm64",
+      "development": true,
+      "optional": true,
+      "documents": [],
+      "textAvailability": "not-installed-optional-or-platform-package"
+    },
+    {
+      "name": "@tailwindcss/oxide-darwin-arm64",
+      "version": "4.3.5",
+      "declaredLicense": "MIT",
+      "lockPath": "node_modules/@tailwindcss/oxide-darwin-arm64",
+      "development": true,
+      "optional": true,
+      "documents": [],
+      "textAvailability": "not-installed-optional-or-platform-package"
+    },
+    {
+      "name": "@tailwindcss/oxide-darwin-x64",
+      "version": "4.3.5",
+      "declaredLicense": "MIT",
+      "lockPath": "node_modules/@tailwindcss/oxide-darwin-x64",
+      "development": true,
+      "optional": true,
+      "documents": [],
+      "textAvailability": "not-installed-optional-or-platform-package"
+    },
+    {
+      "name": "@tailwindcss/oxide-freebsd-x64",
+      "version": "4.3.5",
+      "declaredLicense": "MIT",
+      "lockPath": "node_modules/@tailwindcss/oxide-freebsd-x64",
+      "development": true,
+      "optional": true,
+      "documents": [],
+      "textAvailability": "not-installed-optional-or-platform-package"
+    },
+    {
+      "name": "@tailwindcss/oxide-linux-arm-gnueabihf",
+      "version": "4.3.5",
+      "declaredLicense": "MIT",
+      "lockPath": "node_modules/@tailwindcss/oxide-linux-arm-gnueabihf",
+      "development": true,
+      "optional": true,
+      "documents": [],
+      "textAvailability": "not-installed-optional-or-platform-package"
+    },
+    {
+      "name": "@tailwindcss/oxide-linux-arm64-gnu",
+      "version": "4.3.5",
+      "declaredLicense": "MIT",
+      "lockPath": "node_modules/@tailwindcss/oxide-linux-arm64-gnu",
+      "development": true,
+      "optional": true,
+      "documents": [],
+      "textAvailability": "not-installed-optional-or-platform-package"
+    },
+    {
+      "name": "@tailwindcss/oxide-linux-arm64-musl",
+      "version": "4.3.5",
+      "declaredLicense": "MIT",
+      "lockPath": "node_modules/@tailwindcss/oxide-linux-arm64-musl",
+      "development": true,
+      "optional": true,
+      "documents": [],
+      "textAvailability": "not-installed-optional-or-platform-package"
+    },
+    {
+      "name": "@tailwindcss/oxide-linux-x64-gnu",
+      "version": "4.3.5",
+      "declaredLicense": "MIT",
+      "lockPath": "node_modules/@tailwindcss/oxide-linux-x64-gnu",
+      "development": true,
+      "optional": true,
+      "documents": [],
+      "textAvailability": "not-installed-optional-or-platform-package"
+    },
+    {
+      "name": "@tailwindcss/oxide-linux-x64-musl",
+      "version": "4.3.5",
+      "declaredLicense": "MIT",
+      "lockPath": "node_modules/@tailwindcss/oxide-linux-x64-musl",
+      "development": true,
+      "optional": true,
+      "documents": [],
+      "textAvailability": "not-installed-optional-or-platform-package"
+    },
+    {
+      "name": "@tailwindcss/oxide-wasm32-wasi",
+      "version": "4.3.5",
+      "declaredLicense": "MIT",
+      "lockPath": "node_modules/@tailwindcss/oxide-wasm32-wasi",
+      "development": true,
+      "optional": true,
+      "documents": [],
+      "textAvailability": "no-top-level-document-found"
+    },
+    {
+      "name": "@emnapi/core",
+      "version": "1.11.3",
+      "declaredLicense": "MIT",
+      "lockPath": "node_modules/@tailwindcss/oxide-wasm32-wasi/node_modules/@emnapi/core",
+      "development": true,
+      "optional": true,
+      "documents": [
+        "third_party/licenses/npm/_emnapi_core-1.11.3/LICENSE"
+      ],
+      "textAvailability": "archived"
+    },
+    {
+      "name": "@emnapi/runtime",
+      "version": "1.11.3",
+      "declaredLicense": "MIT",
+      "lockPath": "node_modules/@tailwindcss/oxide-wasm32-wasi/node_modules/@emnapi/runtime",
+      "development": true,
+      "optional": true,
+      "documents": [
+        "third_party/licenses/npm/_emnapi_runtime-1.11.3/LICENSE"
+      ],
+      "textAvailability": "archived"
+    },
+    {
+      "name": "@emnapi/wasi-threads",
+      "version": "1.2.3",
+      "declaredLicense": "MIT",
+      "lockPath": "node_modules/@tailwindcss/oxide-wasm32-wasi/node_modules/@emnapi/wasi-threads",
+      "development": true,
+      "optional": true,
+      "documents": [
+        "third_party/licenses/npm/_emnapi_wasi-threads-1.2.3/LICENSE"
+      ],
+      "textAvailability": "archived"
+    },
+    {
+      "name": "@napi-rs/wasm-runtime",
+      "version": "1.2.2",
+      "declaredLicense": "MIT",
+      "lockPath": "node_modules/@tailwindcss/oxide-wasm32-wasi/node_modules/@napi-rs/wasm-runtime",
+      "development": true,
+      "optional": true,
+      "documents": [],
+      "textAvailability": "no-top-level-document-found"
+    },
+    {
+      "name": "@tybys/wasm-util",
+      "version": "0.10.3",
+      "declaredLicense": "MIT",
+      "lockPath": "node_modules/@tailwindcss/oxide-wasm32-wasi/node_modules/@tybys/wasm-util",
+      "development": true,
+      "optional": true,
+      "documents": [],
+      "textAvailability": "no-top-level-document-found"
+    },
+    {
+      "name": "tslib",
+      "version": "2.8.1",
+      "declaredLicense": "0BSD",
+      "lockPath": "node_modules/@tailwindcss/oxide-wasm32-wasi/node_modules/tslib",
+      "development": true,
+      "optional": true,
+      "documents": [
+        "third_party/licenses/npm/tslib-2.8.1/CopyrightNotice.txt",
+        "third_party/licenses/npm/tslib-2.8.1/LICENSE.txt"
+      ],
+      "textAvailability": "archived"
+    },
+    {
+      "name": "@tailwindcss/oxide-win32-arm64-msvc",
+      "version": "4.3.5",
+      "declaredLicense": "MIT",
+      "lockPath": "node_modules/@tailwindcss/oxide-win32-arm64-msvc",
+      "development": true,
+      "optional": true,
+      "documents": [],
+      "textAvailability": "not-installed-optional-or-platform-package"
+    },
+    {
+      "name": "@tailwindcss/oxide-win32-x64-msvc",
+      "version": "4.3.5",
+      "declaredLicense": "MIT",
+      "lockPath": "node_modules/@tailwindcss/oxide-win32-x64-msvc",
+      "development": true,
+      "optional": true,
+      "documents": [
+        "third_party/licenses/npm/_tailwindcss_oxide-win32-x64-msvc-4.3.5/LICENSE"
+      ],
+      "textAvailability": "archived"
+    },
+    {
+      "name": "@tailwindcss/vite",
+      "version": "4.3.5",
+      "declaredLicense": "MIT",
+      "lockPath": "node_modules/@tailwindcss/vite",
+      "development": true,
+      "optional": false,
+      "documents": [
+        "third_party/licenses/npm/_tailwindcss_vite-4.3.5/LICENSE"
+      ],
+      "textAvailability": "archived"
+    },
+    {
+      "name": "@types/estree",
+      "version": "1.0.11",
+      "declaredLicense": "MIT",
+      "lockPath": "node_modules/@types/estree",
+      "development": true,
+      "optional": false,
+      "documents": [
+        "third_party/licenses/npm/_types_estree-1.0.11/LICENSE"
+      ],
+      "textAvailability": "archived"
+    },
+    {
+      "name": "@types/react",
+      "version": "19.3.3",
+      "declaredLicense": "MIT",
+      "lockPath": "node_modules/@types/react",
+      "development": true,
+      "optional": false,
+      "documents": [
+        "third_party/licenses/npm/_types_react-19.3.3/LICENSE"
+      ],
+      "textAvailability": "archived"
+    },
+    {
+      "name": "@types/react-dom",
+      "version": "19.3.0",
+      "declaredLicense": "MIT",
+      "lockPath": "node_modules/@types/react-dom",
+      "development": true,
+      "optional": false,
+      "documents": [
+        "third_party/licenses/npm/_types_react-dom-19.3.0/LICENSE"
+      ],
+      "textAvailability": "archived"
+    },
+    {
+      "name": "csstype",
+      "version": "3.2.4",
+      "declaredLicense": "MIT",
+      "lockPath": "node_modules/csstype",
+      "development": true,
+      "optional": false,
+      "documents": [
+        "third_party/licenses/npm/csstype-3.2.4/LICENSE"
+      ],
+      "textAvailability": "archived"
+    },
+    {
+      "name": "detect-libc",
+      "version": "2.1.2",
+      "declaredLicense": "Apache-2.0",
+      "lockPath": "node_modules/detect-libc",
+      "development": true,
+      "optional": false,
+      "documents": [
+        "third_party/licenses/npm/detect-libc-2.1.2/LICENSE"
+      ],
+      "textAvailability": "archived"
+    },
+    {
+      "name": "enhanced-resolve",
+      "version": "5.27.1",
+      "declaredLicense": "MIT",
+      "lockPath": "node_modules/enhanced-resolve",
+      "development": true,
+      "optional": false,
+      "documents": [
+        "third_party/licenses/npm/enhanced-resolve-5.27.1/LICENSE"
+      ],
+      "textAvailability": "archived"
+    },
+    {
+      "name": "esbuild",
+      "version": "0.28.2",
+      "declaredLicense": "MIT",
+      "lockPath": "node_modules/esbuild",
+      "development": true,
+      "optional": false,
+      "documents": [
+        "third_party/licenses/npm/esbuild-0.28.2/LICENSE.md"
+      ],
+      "textAvailability": "archived"
+    },
+    {
+      "name": "fdir",
+      "version": "6.5.0",
+      "declaredLicense": "MIT",
+      "lockPath": "node_modules/fdir",
+      "development": true,
+      "optional": false,
+      "documents": [
+        "third_party/licenses/npm/fdir-6.5.0/LICENSE"
+      ],
+      "textAvailability": "archived"
+    },
+    {
+      "name": "fsevents",
+      "version": "2.3.3",
+      "declaredLicense": "MIT",
+      "lockPath": "node_modules/fsevents",
+      "development": true,
+      "optional": true,
+      "documents": [],
+      "textAvailability": "not-installed-optional-or-platform-package"
+    },
+    {
+      "name": "graceful-fs",
+      "version": "4.2.12",
+      "declaredLicense": "BlueOak-1.0.0",
+      "lockPath": "node_modules/graceful-fs",
+      "development": true,
+      "optional": false,
+      "documents": [
+        "third_party/licenses/npm/graceful-fs-4.2.12/LICENSE.md"
+      ],
+      "textAvailability": "archived"
+    },
+    {
+      "name": "jiti",
+      "version": "2.7.0",
+      "declaredLicense": "MIT",
+      "lockPath": "node_modules/jiti",
+      "development": true,
+      "optional": false,
+      "documents": [
+        "third_party/licenses/npm/jiti-2.7.0/LICENSE"
+      ],
+      "textAvailability": "archived"
+    },
+    {
+      "name": "lightningcss",
+      "version": "1.33.0",
+      "declaredLicense": "MPL-2.0",
+      "lockPath": "node_modules/lightningcss",
+      "development": true,
+      "optional": false,
+      "documents": [
+        "third_party/licenses/npm/lightningcss-1.33.0/LICENSE"
+      ],
+      "textAvailability": "archived"
+    },
+    {
+      "name": "lightningcss-android-arm64",
+      "version": "1.33.0",
+      "declaredLicense": "MPL-2.0",
+      "lockPath": "node_modules/lightningcss-android-arm64",
+      "development": true,
+      "optional": true,
+      "documents": [],
+      "textAvailability": "not-installed-optional-or-platform-package"
+    },
+    {
+      "name": "lightningcss-darwin-arm64",
+      "version": "1.33.0",
+      "declaredLicense": "MPL-2.0",
+      "lockPath": "node_modules/lightningcss-darwin-arm64",
+      "development": true,
+      "optional": true,
+      "documents": [],
+      "textAvailability": "not-installed-optional-or-platform-package"
+    },
+    {
+      "name": "lightningcss-darwin-x64",
+      "version": "1.33.0",
+      "declaredLicense": "MPL-2.0",
+      "lockPath": "node_modules/lightningcss-darwin-x64",
+      "development": true,
+      "optional": true,
+      "documents": [],
+      "textAvailability": "not-installed-optional-or-platform-package"
+    },
+    {
+      "name": "lightningcss-freebsd-x64",
+      "version": "1.33.0",
+      "declaredLicense": "MPL-2.0",
+      "lockPath": "node_modules/lightningcss-freebsd-x64",
+      "development": true,
+      "optional": true,
+      "documents": [],
+      "textAvailability": "not-installed-optional-or-platform-package"
+    },
+    {
+      "name": "lightningcss-linux-arm-gnueabihf",
+      "version": "1.33.0",
+      "declaredLicense": "MPL-2.0",
+      "lockPath": "node_modules/lightningcss-linux-arm-gnueabihf",
+      "development": true,
+      "optional": true,
+      "documents": [],
+      "textAvailability": "not-installed-optional-or-platform-package"
+    },
+    {
+      "name": "lightningcss-linux-arm64-gnu",
+      "version": "1.33.0",
+      "declaredLicense": "MPL-2.0",
+      "lockPath": "node_modules/lightningcss-linux-arm64-gnu",
+      "development": true,
+      "optional": true,
+      "documents": [],
+      "textAvailability": "not-installed-optional-or-platform-package"
+    },
+    {
+      "name": "lightningcss-linux-arm64-musl",
+      "version": "1.33.0",
+      "declaredLicense": "MPL-2.0",
+      "lockPath": "node_modules/lightningcss-linux-arm64-musl",
+      "development": true,
+      "optional": true,
+      "documents": [],
+      "textAvailability": "not-installed-optional-or-platform-package"
+    },
+    {
+      "name": "lightningcss-linux-x64-gnu",
+      "version": "1.33.0",
+      "declaredLicense": "MPL-2.0",
+      "lockPath": "node_modules/lightningcss-linux-x64-gnu",
+      "development": true,
+      "optional": true,
+      "documents": [],
+      "textAvailability": "not-installed-optional-or-platform-package"
+    },
+    {
+      "name": "lightningcss-linux-x64-musl",
+      "version": "1.33.0",
+      "declaredLicense": "MPL-2.0",
+      "lockPath": "node_modules/lightningcss-linux-x64-musl",
+      "development": true,
+      "optional": true,
+      "documents": [],
+      "textAvailability": "not-installed-optional-or-platform-package"
+    },
+    {
+      "name": "lightningcss-win32-arm64-msvc",
+      "version": "1.33.0",
+      "declaredLicense": "MPL-2.0",
+      "lockPath": "node_modules/lightningcss-win32-arm64-msvc",
+      "development": true,
+      "optional": true,
+      "documents": [],
+      "textAvailability": "not-installed-optional-or-platform-package"
+    },
+    {
+      "name": "lightningcss-win32-x64-msvc",
+      "version": "1.33.0",
+      "declaredLicense": "MPL-2.0",
+      "lockPath": "node_modules/lightningcss-win32-x64-msvc",
+      "development": true,
+      "optional": true,
+      "documents": [
+        "third_party/licenses/npm/lightningcss-win32-x64-msvc-1.33.0/LICENSE"
+      ],
+      "textAvailability": "archived"
+    },
+    {
+      "name": "lucide-react",
+      "version": "0.468.0",
+      "declaredLicense": "ISC",
+      "lockPath": "node_modules/lucide-react",
+      "development": false,
+      "optional": false,
+      "documents": [
+        "third_party/licenses/npm/lucide-react-0.468.0/LICENSE"
+      ],
+      "textAvailability": "archived"
+    },
+    {
+      "name": "magic-string",
+      "version": "1.4.5",
+      "declaredLicense": "MIT",
+      "lockPath": "node_modules/magic-string",
+      "development": true,
+      "optional": false,
+      "documents": [
+        "third_party/licenses/npm/magic-string-1.4.5/LICENSE"
+      ],
+      "textAvailability": "archived"
+    },
+    {
+      "name": "nanoid",
+      "version": "3.3.20",
+      "declaredLicense": "MIT",
+      "lockPath": "node_modules/nanoid",
+      "development": true,
+      "optional": false,
+      "documents": [
+        "third_party/licenses/npm/nanoid-3.3.20/LICENSE"
+      ],
+      "textAvailability": "archived"
+    },
+    {
+      "name": "picocolors",
+      "version": "1.1.1",
+      "declaredLicense": "ISC",
+      "lockPath": "node_modules/picocolors",
+      "development": true,
+      "optional": false,
+      "documents": [
+        "third_party/licenses/npm/picocolors-1.1.1/LICENSE"
+      ],
+      "textAvailability": "archived"
+    },
+    {
+      "name": "picomatch",
+      "version": "4.0.7",
+      "declaredLicense": "MIT",
+      "lockPath": "node_modules/picomatch",
+      "development": true,
+      "optional": false,
+      "documents": [
+        "third_party/licenses/npm/picomatch-4.0.7/LICENSE"
+      ],
+      "textAvailability": "archived"
+    },
+    {
+      "name": "playwright",
+      "version": "1.65.2",
+      "declaredLicense": "Apache-2.0",
+      "lockPath": "node_modules/playwright",
+      "development": true,
+      "optional": false,
+      "documents": [
+        "third_party/licenses/npm/playwright-1.65.2/LICENSE",
+        "third_party/licenses/npm/playwright-1.65.2/NOTICE",
+        "third_party/licenses/npm/playwright-1.65.2/ThirdPartyNotices.txt"
+      ],
+      "textAvailability": "archived"
+    },
+    {
+      "name": "playwright-core",
+      "version": "1.65.2",
+      "declaredLicense": "Apache-2.0",
+      "lockPath": "node_modules/playwright-core",
+      "development": true,
+      "optional": false,
+      "documents": [
+        "third_party/licenses/npm/playwright-core-1.65.2/LICENSE",
+        "third_party/licenses/npm/playwright-core-1.65.2/NOTICE",
+        "third_party/licenses/npm/playwright-core-1.65.2/ThirdPartyNotices.txt"
+      ],
+      "textAvailability": "archived"
+    },
+    {
+      "name": "postcss",
+      "version": "8.5.34",
+      "declaredLicense": "MIT",
+      "lockPath": "node_modules/postcss",
+      "development": true,
+      "optional": false,
+      "documents": [
+        "third_party/licenses/npm/postcss-8.5.34/LICENSE"
+      ],
+      "textAvailability": "archived"
+    },
+    {
+      "name": "react",
+      "version": "19.3.1",
+      "declaredLicense": "MIT",
+      "lockPath": "node_modules/react",
+      "development": false,
+      "optional": false,
+      "documents": [
+        "third_party/licenses/npm/react-19.3.1/LICENSE"
+      ],
+      "textAvailability": "archived"
+    },
+    {
+      "name": "react-dom",
+      "version": "19.3.1",
+      "declaredLicense": "MIT",
+      "lockPath": "node_modules/react-dom",
+      "development": false,
+      "optional": false,
+      "documents": [
+        "third_party/licenses/npm/react-dom-19.3.1/LICENSE"
+      ],
+      "textAvailability": "archived"
+    },
+    {
+      "name": "rollup",
+      "version": "4.69.1",
+      "declaredLicense": "MIT",
+      "lockPath": "node_modules/rollup",
+      "development": true,
+      "optional": false,
+      "documents": [
+        "third_party/licenses/npm/rollup-4.69.1/LICENSE.md"
+      ],
+      "textAvailability": "archived"
+    },
+    {
+      "name": "scheduler",
+      "version": "0.28.0",
+      "declaredLicense": "MIT",
+      "lockPath": "node_modules/scheduler",
+      "development": false,
+      "optional": false,
+      "documents": [
+        "third_party/licenses/npm/scheduler-0.28.0/LICENSE"
+      ],
+      "textAvailability": "archived"
+    },
+    {
+      "name": "source-map-js",
+      "version": "1.3.0",
+      "declaredLicense": "BSD-3-Clause",
+      "lockPath": "node_modules/source-map-js",
+      "development": true,
+      "optional": false,
+      "documents": [
+        "third_party/licenses/npm/source-map-js-1.3.0/LICENSE"
+      ],
+      "textAvailability": "archived"
+    },
+    {
+      "name": "stream-chain",
+      "version": "4.4.2",
+      "declaredLicense": "BSD-3-Clause",
+      "lockPath": "node_modules/stream-chain",
+      "development": false,
+      "optional": false,
+      "documents": [
+        "third_party/licenses/npm/stream-chain-4.4.2/LICENSE"
+      ],
+      "textAvailability": "archived"
+    },
+    {
+      "name": "stream-json",
+      "version": "3.9.0",
+      "declaredLicense": "BSD-3-Clause",
+      "lockPath": "node_modules/stream-json",
+      "development": false,
+      "optional": false,
+      "documents": [
+        "third_party/licenses/npm/stream-json-3.9.0/LICENSE"
+      ],
+      "textAvailability": "archived"
+    },
+    {
+      "name": "tailwindcss",
+      "version": "4.3.5",
+      "declaredLicense": "MIT",
+      "lockPath": "node_modules/tailwindcss",
+      "development": true,
+      "optional": false,
+      "documents": [
+        "third_party/licenses/npm/tailwindcss-4.3.5/LICENSE"
+      ],
+      "textAvailability": "archived"
+    },
+    {
+      "name": "tapable",
+      "version": "2.3.4",
+      "declaredLicense": "MIT",
+      "lockPath": "node_modules/tapable",
+      "development": true,
+      "optional": false,
+      "documents": [
+        "third_party/licenses/npm/tapable-2.3.4/LICENSE"
+      ],
+      "textAvailability": "archived"
+    },
+    {
+      "name": "tinyglobby",
+      "version": "0.2.17",
+      "declaredLicense": "MIT",
+      "lockPath": "node_modules/tinyglobby",
+      "development": true,
+      "optional": false,
+      "documents": [
+        "third_party/licenses/npm/tinyglobby-0.2.17/LICENSE"
+      ],
+      "textAvailability": "archived"
+    },
+    {
+      "name": "typescript",
+      "version": "5.9.3",
+      "declaredLicense": "Apache-2.0",
+      "lockPath": "node_modules/typescript",
+      "development": true,
+      "optional": false,
+      "documents": [
+        "third_party/licenses/npm/typescript-5.9.3/LICENSE.txt",
+        "third_party/licenses/npm/typescript-5.9.3/ThirdPartyNoticeText.txt"
+      ],
+      "textAvailability": "archived"
+    },
+    {
+      "name": "vite",
+      "version": "7.3.8",
+      "declaredLicense": "MIT",
+      "lockPath": "node_modules/vite",
+      "development": true,
+      "optional": false,
+      "documents": [
+        "third_party/licenses/npm/vite-7.3.8/LICENSE.md"
+      ],
+      "textAvailability": "archived"
+    }
+  ],
+  "python": [
+    {
+      "name": "annotated-types",
+      "version": "0.8.0",
+      "declaredLicense": "MIT",
+      "requires": [],
+      "documents": [
+        "third_party/licenses/python/annotated-types-0.8.0/LICENSE"
+      ]
+    },
+    {
+      "name": "deepseek-harness-runtime-bin",
+      "version": "0.2.2rc2",
+      "declaredLicense": "MIT",
+      "requires": [],
+      "documents": [
+        "third_party/licenses/python/deepseek-harness-runtime-bin-0.2.2rc2/LICENSE",
+        "third_party/licenses/python/deepseek-harness-runtime-bin-0.2.2rc2/THIRD_PARTY_NOTICES.md"
+      ]
+    },
+    {
+      "name": "deepseek-harness-sdk",
+      "version": "0.2.2rc2",
+      "declaredLicense": "MIT",
+      "requires": [
+        "deepseek-harness-runtime-bin",
+        "pydantic"
+      ],
+      "documents": [
+        "third_party/licenses/python/deepseek-harness-sdk-0.2.2rc2/LICENSE"
+      ]
+    },
+    {
+      "name": "pydantic",
+      "version": "2.14.4",
+      "declaredLicense": "MIT",
+      "requires": [
+        "annotated-types",
+        "pydantic-core",
+        "typing-extensions",
+        "typing-inspection"
+      ],
+      "documents": [
+        "third_party/licenses/python/pydantic-2.14.4/LICENSE"
+      ]
+    },
+    {
+      "name": "pydantic_core",
+      "version": "2.50.5",
+      "declaredLicense": "MIT",
+      "requires": [
+        "typing-extensions"
+      ],
+      "documents": [
+        "third_party/licenses/python/pydantic_core-2.50.5/LICENSE"
+      ]
+    },
+    {
+      "name": "pypdf",
+      "version": "7.2.0",
+      "declaredLicense": "BSD-3-Clause",
+      "requires": [
+        "typing_extensions"
+      ],
+      "documents": [
+        "third_party/licenses/python/pypdf-7.2.0/LICENSE"
+      ]
+    },
+    {
+      "name": "typing_extensions",
+      "version": "4.16.0",
+      "declaredLicense": "PSF-2.0",
+      "requires": [],
+      "documents": [
+        "third_party/licenses/python/typing_extensions-4.16.0/LICENSE"
+      ]
+    },
+    {
+      "name": "typing-inspection",
+      "version": "0.4.5",
+      "declaredLicense": "MIT",
+      "requires": [
+        "typing-extensions"
+      ],
+      "documents": [
+        "third_party/licenses/python/typing-inspection-0.4.5/LICENSE"
+      ]
+    }
+  ],
+  "documents": [
+    {
+      "id": "npm:@jridgewell/gen-mapping:license",
+      "component": "@jridgewell/gen-mapping",
+      "version": "0.3.13",
+      "source": "node_modules/@jridgewell/gen-mapping/LICENSE",
+      "path": "third_party/licenses/npm/_jridgewell_gen-mapping-0.3.13/LICENSE",
+      "sha256": "769d154fbde32a915af110b1123650bc79f4cbe675acc66e005265bf069c6c6c"
+    },
+    {
+      "id": "npm:@jridgewell/remapping:license",
+      "component": "@jridgewell/remapping",
+      "version": "2.3.5",
+      "source": "node_modules/@jridgewell/remapping/LICENSE",
+      "path": "third_party/licenses/npm/_jridgewell_remapping-2.3.5/LICENSE",
+      "sha256": "769d154fbde32a915af110b1123650bc79f4cbe675acc66e005265bf069c6c6c"
+    },
+    {
+      "id": "npm:@jridgewell/resolve-uri:license",
+      "component": "@jridgewell/resolve-uri",
+      "version": "3.1.3",
+      "source": "node_modules/@jridgewell/resolve-uri/LICENSE",
+      "path": "third_party/licenses/npm/_jridgewell_resolve-uri-3.1.3/LICENSE",
+      "sha256": "b8778b155bfde5a28b023a558753c0fa058a52bb9de35c343c250be1bbcdedab"
+    },
+    {
+      "id": "npm:@jridgewell/sourcemap-codec:license",
+      "component": "@jridgewell/sourcemap-codec",
+      "version": "1.6.0",
+      "source": "node_modules/@jridgewell/sourcemap-codec/LICENSE",
+      "path": "third_party/licenses/npm/_jridgewell_sourcemap-codec-1.6.0/LICENSE",
+      "sha256": "769d154fbde32a915af110b1123650bc79f4cbe675acc66e005265bf069c6c6c"
+    },
+    {
+      "id": "npm:@jridgewell/trace-mapping:license",
+      "component": "@jridgewell/trace-mapping",
+      "version": "0.3.31",
+      "source": "node_modules/@jridgewell/trace-mapping/LICENSE",
+      "path": "third_party/licenses/npm/_jridgewell_trace-mapping-0.3.31/LICENSE",
+      "sha256": "769d154fbde32a915af110b1123650bc79f4cbe675acc66e005265bf069c6c6c"
+    },
+    {
+      "id": "npm:@rollup/rollup-win32-x64-gnu:license.md",
+      "component": "@rollup/rollup-win32-x64-gnu",
+      "version": "4.69.1",
+      "source": "node_modules/@rollup/rollup-win32-x64-gnu/LICENSE.md",
+      "path": "third_party/licenses/npm/_rollup_rollup-win32-x64-gnu-4.69.1/LICENSE.md",
+      "sha256": "7e17e6b772ee2c6fbaaffb8b3075e34a0cbcfd5ec6d381e27693b0d737c41782"
+    },
+    {
+      "id": "npm:@rollup/rollup-win32-x64-msvc:license.md",
+      "component": "@rollup/rollup-win32-x64-msvc",
+      "version": "4.69.1",
+      "source": "node_modules/@rollup/rollup-win32-x64-msvc/LICENSE.md",
+      "path": "third_party/licenses/npm/_rollup_rollup-win32-x64-msvc-4.69.1/LICENSE.md",
+      "sha256": "7e17e6b772ee2c6fbaaffb8b3075e34a0cbcfd5ec6d381e27693b0d737c41782"
+    },
+    {
+      "id": "npm:@tailwindcss/node:license",
+      "component": "@tailwindcss/node",
+      "version": "4.3.5",
+      "source": "node_modules/@tailwindcss/node/LICENSE",
+      "path": "third_party/licenses/npm/_tailwindcss_node-4.3.5/LICENSE",
+      "sha256": "60e0b68c0f35c078eef3a5d29419d0b03ff84ec1df9c3f9d6e39a519a5ae7985"
+    },
+    {
+      "id": "npm:@tailwindcss/oxide:license",
+      "component": "@tailwindcss/oxide",
+      "version": "4.3.5",
+      "source": "node_modules/@tailwindcss/oxide/LICENSE",
+      "path": "third_party/licenses/npm/_tailwindcss_oxide-4.3.5/LICENSE",
+      "sha256": "60e0b68c0f35c078eef3a5d29419d0b03ff84ec1df9c3f9d6e39a519a5ae7985"
+    },
+    {
+      "id": "npm:@emnapi/core:license",
+      "component": "@emnapi/core",
+      "version": "1.11.3",
+      "source": "node_modules/@tailwindcss/oxide-wasm32-wasi/node_modules/@emnapi/core/LICENSE",
+      "path": "third_party/licenses/npm/_emnapi_core-1.11.3/LICENSE",
+      "sha256": "2088f55c6731498410b20c95ebd345ed4a4a800bf74c0fba4d282fd2a021daaa"
+    },
+    {
+      "id": "npm:@emnapi/runtime:license",
+      "component": "@emnapi/runtime",
+      "version": "1.11.3",
+      "source": "node_modules/@tailwindcss/oxide-wasm32-wasi/node_modules/@emnapi/runtime/LICENSE",
+      "path": "third_party/licenses/npm/_emnapi_runtime-1.11.3/LICENSE",
+      "sha256": "2088f55c6731498410b20c95ebd345ed4a4a800bf74c0fba4d282fd2a021daaa"
+    },
+    {
+      "id": "npm:@emnapi/wasi-threads:license",
+      "component": "@emnapi/wasi-threads",
+      "version": "1.2.3",
+      "source": "node_modules/@tailwindcss/oxide-wasm32-wasi/node_modules/@emnapi/wasi-threads/LICENSE",
+      "path": "third_party/licenses/npm/_emnapi_wasi-threads-1.2.3/LICENSE",
+      "sha256": "2088f55c6731498410b20c95ebd345ed4a4a800bf74c0fba4d282fd2a021daaa"
+    },
+    {
+      "id": "npm:tslib:copyrightnotice.txt",
+      "component": "tslib",
+      "version": "2.8.1",
+      "source": "node_modules/@tailwindcss/oxide-wasm32-wasi/node_modules/tslib/CopyrightNotice.txt",
+      "path": "third_party/licenses/npm/tslib-2.8.1/CopyrightNotice.txt",
+      "sha256": "da16ddb65f8ca390998fb99223d0112498b56b45784d00afd77ff8ce1ac4de8b"
+    },
+    {
+      "id": "npm:tslib:license.txt",
+      "component": "tslib",
+      "version": "2.8.1",
+      "source": "node_modules/@tailwindcss/oxide-wasm32-wasi/node_modules/tslib/LICENSE.txt",
+      "path": "third_party/licenses/npm/tslib-2.8.1/LICENSE.txt",
+      "sha256": "210b19e543130388c68654b7497e967119ce17145f66ab7d85688fbd70f08751"
+    },
+    {
+      "id": "npm:@tailwindcss/oxide-win32-x64-msvc:license",
+      "component": "@tailwindcss/oxide-win32-x64-msvc",
+      "version": "4.3.5",
+      "source": "node_modules/@tailwindcss/oxide-win32-x64-msvc/LICENSE",
+      "path": "third_party/licenses/npm/_tailwindcss_oxide-win32-x64-msvc-4.3.5/LICENSE",
+      "sha256": "60e0b68c0f35c078eef3a5d29419d0b03ff84ec1df9c3f9d6e39a519a5ae7985"
+    },
+    {
+      "id": "npm:@tailwindcss/vite:license",
+      "component": "@tailwindcss/vite",
+      "version": "4.3.5",
+      "source": "node_modules/@tailwindcss/vite/LICENSE",
+      "path": "third_party/licenses/npm/_tailwindcss_vite-4.3.5/LICENSE",
+      "sha256": "60e0b68c0f35c078eef3a5d29419d0b03ff84ec1df9c3f9d6e39a519a5ae7985"
+    },
+    {
+      "id": "npm:@types/estree:license",
+      "component": "@types/estree",
+      "version": "1.0.11",
+      "source": "node_modules/@types/estree/LICENSE",
+      "path": "third_party/licenses/npm/_types_estree-1.0.11/LICENSE",
+      "sha256": "c2cfccb812fe482101a8f04597dfc5a9991a6b2748266c47ac91b6a5aae15383"
+    },
+    {
+      "id": "npm:@types/react:license",
+      "component": "@types/react",
+      "version": "19.3.3",
+      "source": "node_modules/@types/react/LICENSE",
+      "path": "third_party/licenses/npm/_types_react-19.3.3/LICENSE",
+      "sha256": "c2cfccb812fe482101a8f04597dfc5a9991a6b2748266c47ac91b6a5aae15383"
+    },
+    {
+      "id": "npm:@types/react-dom:license",
+      "component": "@types/react-dom",
+      "version": "19.3.0",
+      "source": "node_modules/@types/react-dom/LICENSE",
+      "path": "third_party/licenses/npm/_types_react-dom-19.3.0/LICENSE",
+      "sha256": "c2cfccb812fe482101a8f04597dfc5a9991a6b2748266c47ac91b6a5aae15383"
+    },
+    {
+      "id": "npm:csstype:license",
+      "component": "csstype",
+      "version": "3.2.4",
+      "source": "node_modules/csstype/LICENSE",
+      "path": "third_party/licenses/npm/csstype-3.2.4/LICENSE",
+      "sha256": "11d55bd4541c75ee7879547ac49089c489163dae49551389713c3d026cab383e"
+    },
+    {
+      "id": "npm:detect-libc:license",
+      "component": "detect-libc",
+      "version": "2.1.2",
+      "source": "node_modules/detect-libc/LICENSE",
+      "path": "third_party/licenses/npm/detect-libc-2.1.2/LICENSE",
+      "sha256": "b40930bbcf80744c86c46a12bc9da056641d722716c378f5659b9e555ef833e1"
+    },
+    {
+      "id": "npm:enhanced-resolve:license",
+      "component": "enhanced-resolve",
+      "version": "5.27.1",
+      "source": "node_modules/enhanced-resolve/LICENSE",
+      "path": "third_party/licenses/npm/enhanced-resolve-5.27.1/LICENSE",
+      "sha256": "9068a8782d2fb4c6e432cfa25334efa56f722822180570802bf86e71b6003b1e"
+    },
+    {
+      "id": "npm:esbuild:license.md",
+      "component": "esbuild",
+      "version": "0.28.2",
+      "source": "node_modules/esbuild/LICENSE.md",
+      "path": "third_party/licenses/npm/esbuild-0.28.2/LICENSE.md",
+      "sha256": "b40ec5baec7bb34fa5b1c09521fa3cd52d5fad7adafed74932a2010d3612a681"
+    },
+    {
+      "id": "npm:fdir:license",
+      "component": "fdir",
+      "version": "6.5.0",
+      "source": "node_modules/fdir/LICENSE",
+      "path": "third_party/licenses/npm/fdir-6.5.0/LICENSE",
+      "sha256": "9a39f2aadab11a3697edd668ff2d8ad885b649737b7ab4d3bf12b34e5ada0c86"
+    },
+    {
+      "id": "npm:graceful-fs:license.md",
+      "component": "graceful-fs",
+      "version": "4.2.12",
+      "source": "node_modules/graceful-fs/LICENSE.md",
+      "path": "third_party/licenses/npm/graceful-fs-4.2.12/LICENSE.md",
+      "sha256": "8a1af140fdfbf5afd3df27f7e662f989c5b963a300020dfafce42033cae9e004"
+    },
+    {
+      "id": "npm:jiti:license",
+      "component": "jiti",
+      "version": "2.7.0",
+      "source": "node_modules/jiti/LICENSE",
+      "path": "third_party/licenses/npm/jiti-2.7.0/LICENSE",
+      "sha256": "46231df5a7733c3f52f11b71f3df61813007745b62b09031acfb45fb42d75082"
+    },
+    {
+      "id": "npm:lightningcss:license",
+      "component": "lightningcss",
+      "version": "1.33.0",
+      "source": "node_modules/lightningcss/LICENSE",
+      "path": "third_party/licenses/npm/lightningcss-1.33.0/LICENSE",
+      "sha256": "5eba353fe5076ac3432177f8ab1cf75e3afcd0584251e37c3bfead5f447d040e"
+    },
+    {
+      "id": "npm:lightningcss-win32-x64-msvc:license",
+      "component": "lightningcss-win32-x64-msvc",
+      "version": "1.33.0",
+      "source": "node_modules/lightningcss-win32-x64-msvc/LICENSE",
+      "path": "third_party/licenses/npm/lightningcss-win32-x64-msvc-1.33.0/LICENSE",
+      "sha256": "5eba353fe5076ac3432177f8ab1cf75e3afcd0584251e37c3bfead5f447d040e"
+    },
+    {
+      "id": "npm:lucide-react:license",
+      "component": "lucide-react",
+      "version": "0.468.0",
+      "source": "node_modules/lucide-react/LICENSE",
+      "path": "third_party/licenses/npm/lucide-react-0.468.0/LICENSE",
+      "sha256": "1e7290b35280a048667bbf0ebabac1c7fd52a75300e8b2946ac165715997f2bc"
+    },
+    {
+      "id": "npm:magic-string:license",
+      "component": "magic-string",
+      "version": "1.4.5",
+      "source": "node_modules/magic-string/LICENSE",
+      "path": "third_party/licenses/npm/magic-string-1.4.5/LICENSE",
+      "sha256": "1cbe51b907662f6cb1492b16c359384a595180bf0e4d101603ed525e75c4e484"
+    },
+    {
+      "id": "npm:nanoid:license",
+      "component": "nanoid",
+      "version": "3.3.20",
+      "source": "node_modules/nanoid/LICENSE",
+      "path": "third_party/licenses/npm/nanoid-3.3.20/LICENSE",
+      "sha256": "da4db1480d9beea3483a2eda5c53b22238d0827d57da162b48f122e04d2d9987"
+    },
+    {
+      "id": "npm:picocolors:license",
+      "component": "picocolors",
+      "version": "1.1.1",
+      "source": "node_modules/picocolors/LICENSE",
+      "path": "third_party/licenses/npm/picocolors-1.1.1/LICENSE",
+      "sha256": "6582629e2979466878f6014313dcc2f3756c9616148682227ce3063dde310750"
+    },
+    {
+      "id": "npm:picomatch:license",
+      "component": "picomatch",
+      "version": "4.0.7",
+      "source": "node_modules/picomatch/LICENSE",
+      "path": "third_party/licenses/npm/picomatch-4.0.7/LICENSE",
+      "sha256": "d0cd141b0c322fded5dfad1d4645bb2fedfc05b7321fe1009469638190d59ef9"
+    },
+    {
+      "id": "npm:playwright:license",
+      "component": "playwright",
+      "version": "1.65.2",
+      "source": "node_modules/playwright/LICENSE",
+      "path": "third_party/licenses/npm/playwright-1.65.2/LICENSE",
+      "sha256": "45873d00a0dd243596deb4aa23b2493b3d1f0671921bf2538ea431d7380220eb"
+    },
+    {
+      "id": "npm:playwright:notice",
+      "component": "playwright",
+      "version": "1.65.2",
+      "source": "node_modules/playwright/NOTICE",
+      "path": "third_party/licenses/npm/playwright-1.65.2/NOTICE",
+      "sha256": "6d602191187b35b9b01d2cffa01c8469c2c8d9de8a96f1bf868e0f264f51c81d"
+    },
+    {
+      "id": "npm:playwright:third-partynotices.txt",
+      "component": "playwright",
+      "version": "1.65.2",
+      "source": "node_modules/playwright/ThirdPartyNotices.txt",
+      "path": "third_party/licenses/npm/playwright-1.65.2/ThirdPartyNotices.txt",
+      "sha256": "b17ac0bd6f4b8207e440639cc8e0ba1bf1d9eaf9b12236764ab93b346c7abd8e"
+    },
+    {
+      "id": "npm:playwright-core:license",
+      "component": "playwright-core",
+      "version": "1.65.2",
+      "source": "node_modules/playwright-core/LICENSE",
+      "path": "third_party/licenses/npm/playwright-core-1.65.2/LICENSE",
+      "sha256": "45873d00a0dd243596deb4aa23b2493b3d1f0671921bf2538ea431d7380220eb"
+    },
+    {
+      "id": "npm:playwright-core:notice",
+      "component": "playwright-core",
+      "version": "1.65.2",
+      "source": "node_modules/playwright-core/NOTICE",
+      "path": "third_party/licenses/npm/playwright-core-1.65.2/NOTICE",
+      "sha256": "6d602191187b35b9b01d2cffa01c8469c2c8d9de8a96f1bf868e0f264f51c81d"
+    },
+    {
+      "id": "npm:playwright-core:third-partynotices.txt",
+      "component": "playwright-core",
+      "version": "1.65.2",
+      "source": "node_modules/playwright-core/ThirdPartyNotices.txt",
+      "path": "third_party/licenses/npm/playwright-core-1.65.2/ThirdPartyNotices.txt",
+      "sha256": "a549d329bad8806fe279f0ecae0fc0270dec7e7c2dc8ec10f90e394f7c32b144"
+    },
+    {
+      "id": "npm:postcss:license",
+      "component": "postcss",
+      "version": "8.5.34",
+      "source": "node_modules/postcss/LICENSE",
+      "path": "third_party/licenses/npm/postcss-8.5.34/LICENSE",
+      "sha256": "5be1f3465bba68a626777f984878814aaf35e7ef8e9fd314d469bcf887050fb8"
+    },
+    {
+      "id": "npm:react:license",
+      "component": "react",
+      "version": "19.3.1",
+      "source": "node_modules/react/LICENSE",
+      "path": "third_party/licenses/npm/react-19.3.1/LICENSE",
+      "sha256": "da6d3703ed11cbe42bd212c725957c98da23cbff1998c05fa4b3d976d1a58e93"
+    },
+    {
+      "id": "npm:react-dom:license",
+      "component": "react-dom",
+      "version": "19.3.1",
+      "source": "node_modules/react-dom/LICENSE",
+      "path": "third_party/licenses/npm/react-dom-19.3.1/LICENSE",
+      "sha256": "da6d3703ed11cbe42bd212c725957c98da23cbff1998c05fa4b3d976d1a58e93"
+    },
+    {
+      "id": "npm:rollup:license.md",
+      "component": "rollup",
+      "version": "4.69.1",
+      "source": "node_modules/rollup/LICENSE.md",
+      "path": "third_party/licenses/npm/rollup-4.69.1/LICENSE.md",
+      "sha256": "7e17e6b772ee2c6fbaaffb8b3075e34a0cbcfd5ec6d381e27693b0d737c41782"
+    },
+    {
+      "id": "npm:scheduler:license",
+      "component": "scheduler",
+      "version": "0.28.0",
+      "source": "node_modules/scheduler/LICENSE",
+      "path": "third_party/licenses/npm/scheduler-0.28.0/LICENSE",
+      "sha256": "da6d3703ed11cbe42bd212c725957c98da23cbff1998c05fa4b3d976d1a58e93"
+    },
+    {
+      "id": "npm:source-map-js:license",
+      "component": "source-map-js",
+      "version": "1.3.0",
+      "source": "node_modules/source-map-js/LICENSE",
+      "path": "third_party/licenses/npm/source-map-js-1.3.0/LICENSE",
+      "sha256": "6cb0631f71c7749763fd3dd1d5bee52dd1070ec17f2edc1710079ad070bd2fbd"
+    },
+    {
+      "id": "npm:stream-chain:license",
+      "component": "stream-chain",
+      "version": "4.4.2",
+      "source": "node_modules/stream-chain/LICENSE",
+      "path": "third_party/licenses/npm/stream-chain-4.4.2/LICENSE",
+      "sha256": "acef859fc5d582c0f16e511b92dfbe6eb6d6857e697802b69444efe5f93ef1ba"
+    },
+    {
+      "id": "npm:stream-json:license",
+      "component": "stream-json",
+      "version": "3.9.0",
+      "source": "node_modules/stream-json/LICENSE",
+      "path": "third_party/licenses/npm/stream-json-3.9.0/LICENSE",
+      "sha256": "acef859fc5d582c0f16e511b92dfbe6eb6d6857e697802b69444efe5f93ef1ba"
+    },
+    {
+      "id": "npm:tailwindcss:license",
+      "component": "tailwindcss",
+      "version": "4.3.5",
+      "source": "node_modules/tailwindcss/LICENSE",
+      "path": "third_party/licenses/npm/tailwindcss-4.3.5/LICENSE",
+      "sha256": "60e0b68c0f35c078eef3a5d29419d0b03ff84ec1df9c3f9d6e39a519a5ae7985"
+    },
+    {
+      "id": "npm:tapable:license",
+      "component": "tapable",
+      "version": "2.3.4",
+      "source": "node_modules/tapable/LICENSE",
+      "path": "third_party/licenses/npm/tapable-2.3.4/LICENSE",
+      "sha256": "824ef6c33ae5ecbbab65d37f2b37da2bfc81d76cf7676ec0f59d00a0a38bdb75"
+    },
+    {
+      "id": "npm:tinyglobby:license",
+      "component": "tinyglobby",
+      "version": "0.2.17",
+      "source": "node_modules/tinyglobby/LICENSE",
+      "path": "third_party/licenses/npm/tinyglobby-0.2.17/LICENSE",
+      "sha256": "22c68811e174cbbfb3813d4135918df4f540959c14d872e601d9abe83d3cde8f"
+    },
+    {
+      "id": "npm:typescript:license.txt",
+      "component": "typescript",
+      "version": "5.9.3",
+      "source": "node_modules/typescript/LICENSE.txt",
+      "path": "third_party/licenses/npm/typescript-5.9.3/LICENSE.txt",
+      "sha256": "a7d00bfd54525bc694b6e32f64c7ebcf5e6b7ae3657be5cc12767bce74654a47"
+    },
+    {
+      "id": "npm:typescript:third-partynoticetext.txt",
+      "component": "typescript",
+      "version": "5.9.3",
+      "source": "node_modules/typescript/ThirdPartyNoticeText.txt",
+      "path": "third_party/licenses/npm/typescript-5.9.3/ThirdPartyNoticeText.txt",
+      "sha256": "1af3c68039c57e539422da82a4faada506ce6d0ea6f90e0b699d02dbcdb7a90c"
+    },
+    {
+      "id": "npm:vite:license.md",
+      "component": "vite",
+      "version": "7.3.8",
+      "source": "node_modules/vite/LICENSE.md",
+      "path": "third_party/licenses/npm/vite-7.3.8/LICENSE.md",
+      "sha256": "a77a1c089806b39ad339535bdf3677f636c91d96693e8ad7b11fe733f650ea64"
+    },
+    {
+      "id": "python:deepseek-harness-sdk:LICENSE",
+      "component": "deepseek-harness-sdk",
+      "version": "0.2.2rc2",
+      "source": "deepseek_harness_sdk-0.2.2rc2.dist-info/licenses/LICENSE",
+      "path": "third_party/licenses/python/deepseek-harness-sdk-0.2.2rc2/LICENSE",
+      "sha256": "ebb4f09972aee8608be255debaf78451a68e95c290f55c240dec2ecfa16ea6be"
+    },
+    {
+      "id": "python:deepseek-harness-runtime-bin:LICENSE",
+      "component": "deepseek-harness-runtime-bin",
+      "version": "0.2.2rc2",
+      "source": "deepseek_harness_runtime_bin-0.2.2rc2.dist-info/licenses/LICENSE",
+      "path": "third_party/licenses/python/deepseek-harness-runtime-bin-0.2.2rc2/LICENSE",
+      "sha256": "ebb4f09972aee8608be255debaf78451a68e95c290f55c240dec2ecfa16ea6be"
+    },
+    {
+      "id": "python:harness-runtime-third-party-notices",
+      "component": "deepseek-harness-runtime-bin",
+      "version": "0.2.2rc2",
+      "source": "deepseek_harness_runtime_bin-0.2.2rc2.dist-info/licenses/THIRD_PARTY_NOTICES.md",
+      "path": "third_party/licenses/python/deepseek-harness-runtime-bin-0.2.2rc2/THIRD_PARTY_NOTICES.md",
+      "sha256": "4bd8832885ca31daf3e480fb950b9e849446438c0089b05fab67d6c2673fa2ef"
+    },
+    {
+      "id": "python:pypdf:LICENSE",
+      "component": "pypdf",
+      "version": "7.2.0",
+      "source": "pypdf-7.2.0.dist-info/licenses/LICENSE",
+      "path": "third_party/licenses/python/pypdf-7.2.0/LICENSE",
+      "sha256": "a97ac230e5f33ef10a5367a850eb01f91f1a0b064e34742c7794d2294557f524"
+    },
+    {
+      "id": "python:pydantic:LICENSE",
+      "component": "pydantic",
+      "version": "2.14.4",
+      "source": "pydantic-2.14.4.dist-info/licenses/LICENSE",
+      "path": "third_party/licenses/python/pydantic-2.14.4/LICENSE",
+      "sha256": "a9e186f3ca16b5eef84318e7a701721351a00cb7b8ae3a4394b67b49e3529ef3"
+    },
+    {
+      "id": "python:typing_extensions:LICENSE",
+      "component": "typing_extensions",
+      "version": "4.16.0",
+      "source": "typing_extensions-4.16.0.dist-info/licenses/LICENSE",
+      "path": "third_party/licenses/python/typing_extensions-4.16.0/LICENSE",
+      "sha256": "3b2f81fe21d181c499c59a256c8e1968455d6689d269aa85373bfb6af41da3bf"
+    },
+    {
+      "id": "python:annotated-types:LICENSE",
+      "component": "annotated-types",
+      "version": "0.8.0",
+      "source": "annotated_types-0.8.0.dist-info/licenses/LICENSE",
+      "path": "third_party/licenses/python/annotated-types-0.8.0/LICENSE",
+      "sha256": "fe1049884b1a0d9342901e88e07f32925d24b3121d9972b6a6805fb9824b095d"
+    },
+    {
+      "id": "python:pydantic_core:LICENSE",
+      "component": "pydantic_core",
+      "version": "2.50.5",
+      "source": "pydantic_core-2.50.5.dist-info/licenses/LICENSE",
+      "path": "third_party/licenses/python/pydantic_core-2.50.5/LICENSE",
+      "sha256": "fbe7f615f18d135c07000e5a86325db27f42c7729699ef166ac1f7a3f4586bf4"
+    },
+    {
+      "id": "python:typing-inspection:LICENSE",
+      "component": "typing-inspection",
+      "version": "0.4.5",
+      "source": "typing_inspection-0.4.5.dist-info/licenses/LICENSE",
+      "path": "third_party/licenses/python/typing-inspection-0.4.5/LICENSE",
+      "sha256": "804b59b25f2c31bd278f9202a19ae49a3945aa2664387e2d0a128c7cacc61ec3"
+    }
+  ],
+  "unresolved": [
+    {
+      "id": "harness-native-payload-terms",
+      "blocks": [
+        "bundled-runtime",
+        "hosted-commercial-runtime-review"
+      ],
+      "sourceOnlyBlocker": false,
+      "details": "The runtime upstream notice references Claude SDK/platform payload special terms that are not separately available in the installed text. The notice is not the full native closure and does not prove every disclosed optional component is embedded. Review actual payloads and provider terms before bundling or hosted commercial use.",
+      "evidence": "third_party/licenses/python/deepseek-harness-runtime-bin-0.2.2rc2/THIRD_PARTY_NOTICES.md"
+    },
+    {
+      "id": "historical-asset-provenance",
+      "blocks": [
+        "export-of-unverified-historical-assets"
+      ],
+      "sourceOnlyBlocker": false,
+      "details": "Historical PNG/design copies lack complete authorship/material provenance. They remain private and are excluded from the clean source export. New public screenshots are generated from synthetic fixtures.",
+      "evidence": "third_party/assets.json"
+    }
+  ]
+}

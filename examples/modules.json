@@ -1,0 +1,122 @@
+[
+  {
+    "id": "payments",
+    "label": "支付",
+    "area": "交易",
+    "config": {
+      "endpoint": "/payments",
+      "timeoutSeconds": 8,
+      "retries": 0
+    }
+  },
+  {
+    "id": "orders",
+    "label": "订单",
+    "area": "交易",
+    "config": {
+      "endpoint": "/orders",
+      "timeoutSeconds": 3,
+      "retries": 1
+    }
+  },
+  {
+    "id": "search",
+    "label": "搜索",
+    "area": "内容",
+    "config": {
+      "endpoint": "/search",
+      "timeoutSeconds": 1.5,
+      "retries": 2
+    }
+  },
+  {
+    "id": "profile",
+    "label": "资料",
+    "area": "账户",
+    "config": {
+      "endpoint": "/profile",
+      "timeoutSeconds": 5,
+      "retries": 0
+    }
+  },
+  {
+    "id": "refunds",
+    "label": "退款",
+    "area": "交易",
+    "config": {
+      "endpoint": "/refunds",
+      "timeoutSeconds": 12,
+      "retries": 1
+    }
+  },
+  {
+    "id": "feed",
+    "label": "信息流",
+    "area": "内容",
+    "config": {
+      "endpoint": "/feed",
+      "timeoutSeconds": 2,
+      "retries": 2
+    }
+  },
+  {
+    "id": "login",
+    "label": "登录",
+    "area": "账户",
+    "config": {
+      "endpoint": "/login",
+      "timeoutSeconds": 6,
+      "retries": 0
+    }
+  },
+  {
+    "id": "catalog",
+    "label": "商品",
+    "area": "交易",
+    "config": {
+      "endpoint": "/catalog",
+      "timeoutSeconds": 4,
+      "retries": 1
+    }
+  },
+  {
+    "id": "media",
+    "label": "媒体",
+    "area": "内容",
+    "config": {
+      "endpoint": "/media",
+      "timeoutSeconds": 20,
+      "retries": 2
+    }
+  },
+  {
+    "id": "preferences",
+    "label": "偏好",
+    "area": "账户",
+    "config": {
+      "endpoint": "/preferences",
+      "timeoutSeconds": 2.5,
+      "retries": 0
+    }
+  },
+  {
+    "id": "billing",
+    "label": "账单",
+    "area": "交易",
+    "config": {
+      "endpoint": "/billing",
+      "timeoutSeconds": 7,
+      "retries": 1
+    }
+  },
+  {
+    "id": "articles",
+    "label": "文章",
+    "area": "内容",
+    "config": {
+      "endpoint": "/articles",
+      "timeoutSeconds": 9,
+      "retries": 2
+    }
+  }
+]

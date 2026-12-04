@@ -1,0 +1,1 @@
+Calculate the count and sum of the amount column from the original CSV. Publish summary.json with numeric count and sum, plus report.md that names the source and explains the results. Preserve the original CSV bytes.

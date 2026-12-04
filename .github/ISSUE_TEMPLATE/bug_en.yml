@@ -1,0 +1,23 @@
+name: Bug report (English)
+description: Reproducible behavior with safe generated data
+body:
+  - type: markdown
+    attributes:
+      value: For vulnerabilities follow SECURITY.md. Do not attach keys, user documents, native sessions or private logs.
+  - type: input
+    id: version
+    attributes:
+      label: Commit/version and platform
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: Minimal reproduction, expected behavior and actual result
+      description: Use generated data you are entitled to share. Include language and whether a local project is involved.
+    validations:
+      required: true
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Redacted evidence and checks performed

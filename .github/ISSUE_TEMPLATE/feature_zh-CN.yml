@@ -1,0 +1,15 @@
+name: 功能建议（简体中文）
+description: 描述具体问题和预期结果
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: 谁需要这项能力，遇到了什么问题？
+    validations:
+      required: true
+  - type: textarea
+    id: outcome
+    attributes:
+      label: 预期行为、已考虑的替代办法和示例
+    validations:
+      required: true

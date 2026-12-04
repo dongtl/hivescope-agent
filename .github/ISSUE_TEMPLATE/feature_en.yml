@@ -1,0 +1,15 @@
+name: Feature request (English)
+description: Explain a concrete problem and desired outcome
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Who needs this and what problem occurs?
+    validations:
+      required: true
+  - type: textarea
+    id: outcome
+    attributes:
+      label: Desired behavior, alternatives and an example
+    validations:
+      required: true
