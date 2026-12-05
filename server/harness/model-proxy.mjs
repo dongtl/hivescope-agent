@@ -5,7 +5,7 @@ import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 
 /** Probe-only relay: counts real model requests, blocks unsafe inventories and never records credentials. */
-export async function createModelProxy({ upstreamBaseURL, maxRequests, onLimit = () => {} }) {
+export async function createModelProxy({ upstreamBaseURL, maxRequests, onLimit = () => {},allowNativeInventory=false }) {
   const targetBase = new URL(upstreamBaseURL);
   if (!['http:', 'https:'].includes(targetBase.protocol) || targetBase.username || targetBase.password || targetBase.search || targetBase.hash || !Number.isSafeInteger(maxRequests) || maxRequests < 1) throw Error('Invalid model relay configuration');
   const requests = [], controllers = new Set();
@@ -20,7 +20,7 @@ export async function createModelProxy({ upstreamBaseURL, maxRequests, onLimit =
       for await (const chunk of req) { bytes += chunk.length; if (bytes > 4194304) return error(413, 'Model input too large'); chunks.push(chunk); }
       const body = Buffer.concat(chunks);
       const input = JSON.parse(body.toString('utf8'));
-      if (input.tools?.some((tool) => typeof tool.name !== 'string' || !tool.name.startsWith('mcp__hive__'))) return error(403, 'Unexpected native tool inventory');
+      if (input.tools?.some((tool) => typeof tool.name !== 'string' || !allowNativeInventory&&!tool.name.startsWith('mcp__hive__'))) return error(403, 'Unexpected native tool inventory');
       if (requests.length >= maxRequests) { error(429, 'Live probe model budget exhausted'); if (!limited) { limited = true; queueMicrotask(onLimit); } return; }
       record = { index: requests.length + 1, model: input.model, toolNames: (input.tools ?? []).map((tool) => tool.name), inputDigest: createHash('sha256').update(body).digest('hex'), startedAt: Date.now(), status: null, finishedAt: null };
       requests.push(record);

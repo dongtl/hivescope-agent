@@ -5,10 +5,13 @@ One product, the same data and sessions. Historical experiments retain failures 
 
 | 指南 / Guide | 中文 | English |
 | --- | --- | --- |
+| 项目空间 / Project workspace | [简体中文](project-workspace.md) | [English](en/project-workspace.md) |
+| 项目验证 / Project validation | [简体中文](project-workspace-validation.md) | [English](en/project-workspace-validation.md) |
 | 会话上下文 / Conversation context | [简体中文](conversation-context.md) | [English](en/conversation-context.md) |
 | 自主协作 / Coordination | [简体中文](coordination.md) | [English](en/coordination.md) |
 | 内核实验 / Core validation | [简体中文](core-validation.md) | [English](en/core-validation.md) |
 | 架构 / Architecture | [简体中文](design.md) | [English](en/design.md) |
+| 权限与审批 / Permissions | [简体中文](permissions.zh-CN.md) | [English](en/permissions.md) |
 | Harness 能力 / Harness capabilities | [简体中文](harness-capabilities.zh-CN.md) | [English](en/harness-capabilities.md) |
 | 大文件 / Large files | [简体中文](large-files.md) | [English](en/large-files.md) |
 | 历史 V1 / Legacy V1 | [简体中文](legacy-v1.md) | [English](en/legacy-v1.md) |

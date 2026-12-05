@@ -2,7 +2,7 @@ import { tr, useLocale, getLocale, systemText, formatClock } from "../i18n";
 import type { FileSettingsSnapshot } from '../workspace/FileSettings';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { api, uid, ApiError, bytes, type Conversation, type ConversationSnapshot, type Message, type Upload, type Attachment } from './model';
-export function useConversation(initialId: string | null) {
+export function useConversation(initialId: string | null, projectId = 'project_personal') {
     const [id, setId] = useState(initialId), [snapshot, setSnapshot] = useState<ConversationSnapshot | null>(null), [list, setList] = useState<Conversation[]>([]), [connection, setConnection] = useState('connecting'), [error, setError] = useState(''), [uploads, setUploads] = useState<Upload[]>([]);
     const submittedLocales = useRef(new Map<string,string|undefined>());
     const selected = useRef(id), creation = useRef<Promise<string> | null>(null), uploadsRef = useRef<Upload[]>([]);
@@ -11,11 +11,11 @@ export function useConversation(initialId: string | null) {
     const generation = useRef(0), listTicket = useRef(0), snapshotTicket = useRef(0);
     const [unavailable, setUnavailable] = useState(false), [workspaceVersion, setWorkspaceVersion] = useState(0);
     const refreshList = useCallback(async () => { const ticket = ++listTicket.current; try {
-        const rows = await api<Conversation[]>('/conversations');
+        const rows = await api<Conversation[]>('/conversations?projectId='+encodeURIComponent(projectId));
         if (ticket === listTicket.current)
             setList(rows);
     }
-    catch { } }, []);
+    catch { } }, [projectId]);
     const refresh = useCallback(async (target = selected.current) => { if (!target)
         return; const epoch = generation.current, ticket = ++snapshotTicket.current; try {
         const next = await api<ConversationSnapshot>('/conversations/' + target);
@@ -97,18 +97,19 @@ export function useConversation(initialId: string | null) {
             item.xhr?.abort(); setUploads([]); creation.current = null; selected.current = next; setId(next); if (push) {
         const url = new URL(location.href);
         url.search = '';
+        url.searchParams.set('project',projectId);
         url.hash = '';
         if (next)
             url.searchParams.set('conversation', next);
         history.pushState({}, '', url);
-    } }, []);
+    } }, [projectId]);
     useEffect(() => { const pop = () => select(new URLSearchParams(location.search).get('conversation'), false); window.addEventListener('popstate', pop); return () => window.removeEventListener('popstate', pop); }, [select]);
     const ensure = async () => {
         if (selected.current)
             return selected.current;
         if (!creation.current) {
             const epoch = generation.current;
-            creation.current = api<ConversationSnapshot>('/conversations', { clientId: uid(), locale:getLocale() }).then(next => { if (epoch === generation.current) {
+            creation.current = api<ConversationSnapshot>('/conversations', { clientId: uid(), locale:getLocale(),projectId }).then(next => { if (epoch === generation.current) {
                 selected.current = next.conversation.id;
                 setId(next.conversation.id);
                 setSnapshot(next);

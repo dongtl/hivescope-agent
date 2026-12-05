@@ -3,18 +3,18 @@
   "assets": [
     {
       "path": "docs/images/workspace-en.png",
-      "sha256": "4db26188237f6f905656f0f838336de0e4cfe1106d70823235f18ab973a6eef9",
-      "generator": "tests/bilingual-browser.mjs",
+      "sha256": "f3e611b8027387837ac3829f88941bedb9c5f3685877d0b550dd61dbf0dd1eb3",
+      "generator": "tests/project-workspace-browser.mjs",
       "generatedOn": "2026-12-04",
-      "provenance": "Fresh headless browser capture of this project, isolated conversationApp fixture and synthetic draft; no user data, external product screenshot or live-model claim.",
+      "provenance": "Fresh headless browser capture of the project workspace with isolated generated fixture data; no user data, external product screenshot or live-model claim.",
       "scope": "Project interface presentation subject to project grants; third-party components retain their rights."
     },
     {
       "path": "docs/images/workspace-zh-CN.png",
-      "sha256": "f7537c8e5a342cbd24d2bbd2ee606e6fdfc8a5d842981f18ce849c9adf724c0b",
-      "generator": "tests/bilingual-browser.mjs",
+      "sha256": "d50f5ed005fd3668a074cce56d0807587230ff1dc672fbe33223f26e15a38bf1",
+      "generator": "tests/project-workspace-browser.mjs",
       "generatedOn": "2026-12-04",
-      "provenance": "Fresh headless browser capture of this project, isolated conversationApp fixture and synthetic draft; no user data, external product screenshot or live-model claim.",
+      "provenance": "Fresh headless browser capture of the project workspace with isolated generated fixture data; no user data, external product screenshot or live-model claim.",
       "scope": "Project interface presentation subject to project grants; third-party components retain their rights."
     }
   ],

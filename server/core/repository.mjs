@@ -27,6 +27,7 @@ export class CoreStore extends EventEmitter {
     return row ? { requestDigest: row.requestDigest, receipt: JSON.parse(row.body) } : null;
   }
   commit(c) {
+    if(this.projects)c=this.projects.prepareCommit(c);
     validateCommit(c);
     const previous = this.receipt(c.scopeId, c.commandId, c.requestDigest);
     if (previous) return previous;
@@ -54,6 +55,8 @@ export class CoreStore extends EventEmitter {
       const value = { commandId: c.commandId, result: c.result ?? null, heads };
       const serialized = JSON.stringify(value);
       this.db.prepare('INSERT INTO core_commands VALUES(?,?,?,?)').run(c.scopeId, c.commandId, c.requestDigest, serialized);
+      c.transaction?.();
+      this.projects?.feed.index(emitted);
       return JSON.parse(serialized);
     });
     for (const [streamId, headSeq] of Object.entries(receipt.heads)) {

@@ -2,6 +2,18 @@
   "schema": 1,
   "guides": [
     {
+      "id": "project-workspace",
+      "title": "项目空间 / Project workspace",
+      "en": "docs/en/project-workspace.md",
+      "zh": "docs/project-workspace.md"
+    },
+    {
+      "id": "project-workspace-validation",
+      "title": "项目验证 / Project validation",
+      "en": "docs/en/project-workspace-validation.md",
+      "zh": "docs/project-workspace-validation.md"
+    },
+    {
       "id": "conversation-context",
       "title": "会话上下文 / Conversation context",
       "en": "docs/en/conversation-context.md",

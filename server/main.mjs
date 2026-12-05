@@ -20,6 +20,8 @@ import { ArtifactStore } from './artifacts/store.mjs';
 import { handleCoreRequest } from './http/core.mjs';
 import { handleWorkspaceRequest } from './http/workspace.mjs';
 import { WorkspaceRecords } from './workspace/records.mjs';
+import { ProjectService } from './projects/service.mjs';
+import { handleProjectRequest } from './http/projects.mjs';
 import {FilePolicy} from './files/policy.mjs';
 import {FileTransfers} from './files/transfers.mjs';
 import {handleFileRequest} from './http/files.mjs';
@@ -85,7 +87,7 @@ export function createApp(options = {}) {
   }, coreFactory: ({ repository, models, gates }) => {
     const runtime = new Runtime({ repository });
     verifiers.register(createWorkspaceVerifier({ runtime, dataDir }));
-    createExecutionHarness(runtime, { dataDir, models, gates, verifiers, capability,blobs, config: { model: modelConfig.model, ...(process.env.DEEPSEEK_BASE_URL ? { baseUrl: process.env.DEEPSEEK_BASE_URL } : {}) }, ...coreOptions });
+    createExecutionHarness(runtime, { dataDir, models, gates, verifiers, capability,blobs, config: { permissions:true,model: modelConfig.model, ...(process.env.DEEPSEEK_BASE_URL ? { baseUrl: process.env.DEEPSEEK_BASE_URL } : {}) }, ...coreOptions });
     return runtime;
   } });
   const swarm = coordinator.legacy;
@@ -96,6 +98,8 @@ export function createApp(options = {}) {
   coordinator.conversations.workspace=coordinator.workspace;
   coordinator.core.workspace=coordinator.workspace;
   swarm.workspace=coordinator.workspace;
+  coordinator.projects=new ProjectService({coordinator});
+  coordinator.conversations.projects=coordinator.projects;
   coordinator.ready = (async () => { for (const execution of coordinator.core.repository.list('execution')) await coordinator.core.reconcileExecution(execution.id); await recoverFileStaging(dataDir);await coordinator.conversations.local.recover();await coordinator.conversations.recover(); await coordinator.core.executor.start(); })();
   void coordinator.ready.catch(error => { coordinator.startIssue = error.code || 'RECOVERY_REQUIRED'; });
   const streams = new Set();
@@ -110,6 +114,7 @@ export function createApp(options = {}) {
       }
       const url = new URL(req.url, 'http://localhost');
       const parts = url.pathname.split('/').filter(Boolean);
+      if(await handleProjectRequest({req,res,url,coordinator,streams}))return;
       if(await handleFileRequest({req,res,url,coordinator}))return;
       if (await handleWorkspaceRequest({ req, res, url, coordinator })) return;
       if (await handleCoreRequest({ req, res, url, coordinator, streams })) return;

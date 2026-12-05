@@ -1,4 +1,4 @@
-import {readFile,readdir,lstat} from 'node:fs/promises';
+import {readFile,readdir,lstat,realpath} from 'node:fs/promises';
 import {execFileSync} from 'node:child_process';
 import {createHash} from 'node:crypto';
 import {resolve,dirname,posix} from 'node:path';
@@ -7,10 +7,14 @@ import {publishablePath} from './release/policy.mjs';
 
 export const hash=bytes=>createHash('sha256').update(bytes).digest('hex');
 export async function sourcePaths(root){
+ let checkout=false;
+ try{await lstat(resolve(root,'.git'));checkout=true;}catch(error){if(error.code!=='ENOENT')throw error;}
  try{
   const top=execFileSync('git',['-c','core.bare=false','rev-parse','--show-toplevel'],{cwd:root,encoding:'utf8',stdio:['ignore','pipe','ignore'],windowsHide:true}).trim();
-  if(resolve(top)===resolve(root))return [...new Set(execFileSync('git',['-c','core.bare=false','ls-files','-z','--cached'],{cwd:root,windowsHide:true}).toString().split('\0').filter(Boolean))].filter(path=>publishablePath(path));
- }catch{}
+  const [actual,requested]=await Promise.all([realpath(top),realpath(root)]),identity=path=>process.platform==='win32'?path.toLowerCase():path;
+  if(identity(actual)===identity(requested))return [...new Set(execFileSync('git',['-c','core.bare=false','ls-files','-z','--cached'],{cwd:root,windowsHide:true,stdio:['ignore','pipe','ignore']}).toString().split('\0').filter(Boolean))].filter(path=>publishablePath(path));
+ }catch{if(checkout)throw Error('Cannot inspect tracked source files in this Git checkout');}
+ if(checkout)throw Error('Cannot inspect tracked source files in this Git checkout');
  const paths=[];
  const walk=async folder=>{for(const item of await readdir(resolve(root,folder),{withFileTypes:true})){const name=folder?folder+'/'+item.name:item.name;if(!publishablePath(name,{directory:item.isDirectory()}))continue;if(item.isSymbolicLink())throw Error('Source links are forbidden: '+name);if(item.isDirectory())await walk(name);else paths.push(name);}};
  await walk('');return paths;

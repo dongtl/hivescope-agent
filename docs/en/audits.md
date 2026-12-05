@@ -1,5 +1,11 @@
 # Public review summary
 
+## Project workspace review
+
+One independent project-only read review identified one Critical issue (cold startup after project deletion) and seven Important issues. Failing regressions cover the eight corrected boundaries: durable membership versus visibility, versioned synthesis after retry, validated internal channel intents, revocation in channel/execution history, stable submission identities and navigation generations, actionable assistance, native-decision provenance, and exclusive source ownership during handoff. No separate Minor finding was deferred.
+
+The reviewer did not rerun models or tests; the primary task executed validation. Live evidence establishes that bounded workflow, not production throughput or a thousand concurrent model calls. Original-directory backup and integration receive separate acceptance rather than inheriting the isolated worktree's result. See [project validation](project-workspace-validation.md).
+
 [简体中文](../audits.md) · [Documentation](../README.md)
 
 Private execution plans, native sessions and QA data are excluded from the source export. This page retains user-relevant scope, fixes and limits. Historical counts belong to their stage reports, not the current new test run.

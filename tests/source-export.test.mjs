@@ -7,6 +7,28 @@ import {execFileSync} from 'node:child_process';
 import {mkdtemp,writeFile,mkdir,rm} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join,resolve,relative} from 'node:path';
+import {pathToFileURL} from 'node:url';
+
+test('Windows path aliases still exclude files outside the Git index',{skip:process.platform!=='win32'},async()=>{
+ const root=await mkdtemp(join(tmpdir(),'hive-source-case-'));
+ const git=args=>execFileSync('git',['-c','core.bare=false',...args],{cwd:root,windowsHide:true,stdio:['ignore','pipe','ignore']});
+ try{
+  git(['init','-q']);await writeFile(join(root,'README.md'),'tracked');git(['add','README.md']);await mkdir(join(root,'server'));await writeFile(join(root,'server/untracked.mjs'),'private untracked fixture');
+  const aliases=[root.toLowerCase(),root.replace(/hive-source-case-/i,'HIVE-SOURCE-CASE-')];
+  for(const alias of aliases)assert.deepEqual(await sourcePaths(alias),['README.md'],'Different Windows spellings of one checkout must use its Git index');
+ }finally{const safe=relative(resolve(tmpdir()),resolve(root));assert.ok(safe.startsWith('hive-source-case-')&&!safe.includes('..')&&!safe.includes('/')&&!safe.includes('\\'));await rm(root,{recursive:true,force:true});}
+});
+
+test('a Git checkout cannot fall back to untracked file enumeration when Git is unavailable',async()=>{
+ const root=await mkdtemp(join(tmpdir(),'hive-source-git-error-'));
+ const git=args=>execFileSync('git',['-c','core.bare=false',...args],{cwd:root,windowsHide:true,stdio:['ignore','pipe','ignore']});
+ try{
+  git(['init','-q']);await writeFile(join(root,'README.md'),'tracked');git(['add','README.md']);await mkdir(join(root,'server'));await writeFile(join(root,'server/untracked.mjs'),'private untracked fixture');await mkdir(join(root,'empty-path'));
+  const moduleURL=pathToFileURL(resolve('scripts/release-check.mjs')).href,script=`import assert from 'node:assert/strict';import {sourcePaths} from ${JSON.stringify(moduleURL)};await assert.rejects(sourcePaths(${JSON.stringify(root)}),/Cannot inspect tracked source files/);`;
+  const env=Object.fromEntries(Object.entries(process.env).filter(([key])=>key.toLowerCase()!=='path'));env.PATH=join(root,'empty-path');
+  execFileSync(process.execPath,['--input-type=module','-e',script],{cwd:root,env,windowsHide:true,stdio:['ignore','pipe','pipe']});
+ }finally{const safe=relative(resolve(tmpdir()),resolve(root));assert.ok(safe.startsWith('hive-source-git-error-')&&!safe.includes('..')&&!safe.includes('/')&&!safe.includes('\\'));await rm(root,{recursive:true,force:true});}
+});
 
 test('clean source export rejects private paths, binaries and historical assets without reading their content',()=>{
  for(const path of ['.env','.env.example','.envrc','client-notes.pdf','notes/unpublished.txt','server/private.pdf','config/.env.local','data/hive.sqlite','.git/config','.worktrees/a/server.mjs','.venv/Lib/a.py','node_modules/react/index.js','docs/superpowers/spec.md','docs/model-chat.png','design/hivescope.pen','runtime/dsh.exe','keys/private.pem','../outside.txt','C:/Users/private.txt','/etc/passwd'])assert.equal(publishablePath(path),false,path);

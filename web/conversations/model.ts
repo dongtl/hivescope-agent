@@ -21,6 +21,7 @@ export interface Attachment {
     parseError?: string;
 }
 export interface LocalConnection {
+    projectConnectionId?: string;
     id: string;
     path: string;
     status: string;
@@ -43,6 +44,10 @@ export interface LocalConnection {
     };
 }
 export interface Message {
+    discussionSummary?: boolean;
+    discussionOutcome?: string;
+    supersedesMessageId?: string;
+    displayName?: string;
     id: string;
     clientId?: string;
     role: string;
@@ -61,13 +66,18 @@ export interface Message {
     };
 }
 export interface Conversation {
+    projectId?: string;
     id: string;
     title: string;
     executionIds: string[];
     updatedAt: number;
     localConnectionId?: string;
 }
+export interface PermissionSettings {preset:string;revision:number;state:string;pendingCount:number;options:{value:string;name?:string}[];catalogVerified?:boolean;errorCode?:string;applied?:{verified:boolean};}
+export interface NativeApproval {id:string;kind?:string;state:string;outcome?:string;answers?:{id:string;selected:string[];custom?:string}[];permissionRevision:number;createdAt:number;agentId:string;executionId?:string;taskId?:string;nativeSessionId:string;rootSessionId:string;toolName:string;arguments?:unknown;reason?:string;questions?:{id:string;question:string;options?:(string|{label:string;description?:string})[]}[];}
 export interface ConversationSnapshot {
+    permissions?:PermissionSettings;
+    approvals?:NativeApproval[];
     workspaceVersion?: number;
     conversation: Conversation;
     connections?: LocalConnection[];
@@ -175,6 +185,8 @@ export interface CoreEvent {
 }
 export interface ExecutionSnapshot {
     execution: {
+        mode?: string;
+        discussion?: {outcome?:string;};
         id: string;
         conversationId: string;
         goal: string;

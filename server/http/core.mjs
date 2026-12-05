@@ -13,7 +13,7 @@ export async function readJson(req) {
   try { const value = JSON.parse(Buffer.concat(chunks).toString()); if (value && typeof value === 'object' && !Array.isArray(value)) return value; } catch {}
   fail('INVALID_COMMAND', '请求正文无效');
 }
-const statusFor = code => /NOT_FOUND$/.test(code) ? 404 : code === 'SCOPE_DENIED' ? 403 : ['IDEMPOTENCY_CONFLICT','VERSION_CONFLICT','CONTROL_PENDING','UPLOAD_IN_PROGRESS','RECONCILE_REQUIRED','STALE_COMMIT','REVIEW_NOT_READY','AMBIGUOUS_TASK','QUESTION_SETTLED'].includes(code) ? 409 : ['FILE_TOO_LARGE','ATTACHMENT_QUOTA','REQUEST_TOO_LARGE'].includes(code) ? 413 : ['MODEL_NOT_CONFIGURED','CAPABILITY_NOT_READY','RUNTIME_CLOSING','RECOVERY_REQUIRED'].includes(code) ? 503 : 400;
+export const statusFor = code => /NOT_FOUND$/.test(code) ? 404 : code === 'SCOPE_DENIED' ? 403 : ['IDEMPOTENCY_CONFLICT','VERSION_CONFLICT','CONTROL_PENDING','UPLOAD_IN_PROGRESS','RECONCILE_REQUIRED','STALE_COMMIT','REVIEW_NOT_READY','AMBIGUOUS_TASK','QUESTION_SETTLED','RECORD_BUSY','RECORD_CHANGED','PARENT_DELETED','PROJECT_ARCHIVED'].includes(code) ? 409 : ['FILE_TOO_LARGE','ATTACHMENT_QUOTA','REQUEST_TOO_LARGE'].includes(code) ? 413 : ['MODEL_NOT_CONFIGURED','CAPABILITY_NOT_READY','RUNTIME_CLOSING','RECOVERY_REQUIRED'].includes(code) ? 503 : 400;
 export const publicCoreEvent = publicEvent;
 export function publicExecution(snapshot) {
   return { execution:publicEntity('execution',snapshot.execution), ...Object.fromEntries(['team','agent','task','request','artifact','artifactVersion','candidate','verification','control','message'].map(kind=>[kind+'s',snapshot[kind+'s'].map(item=>publicEntity(kind,item))])), headSeq:snapshot.headSeq };
@@ -49,10 +49,17 @@ export async function handleCoreRequest({ req, res, url, coordinator, streams })
   try {
     if (req.method === 'POST') await coordinator.ready;
     if (parts[1] === 'conversations') {
-      if (parts.length === 2 && req.method === 'GET') { sendJson(res, 200, service.list()); return true; }
+      if (parts.length === 2 && req.method === 'GET') { const projectId=url.searchParams.get('projectId');if(projectId)coordinator.projects.get(projectId);sendJson(res, 200, service.list(projectId)); return true; }
       if (parts.length === 2 && req.method === 'POST') { sendJson(res, 201, await service.create(await readJson(req))); return true; }
       const conversationId = parts[2]; service.snapshot(conversationId);
       if (parts.length === 3 && req.method === 'GET') { sendJson(res, 200, service.snapshot(conversationId)); return true; }
+      if(parts[3]==='permissions'&&parts.length===4&&req.method==='GET'){sendJson(res,200,service.permissions.snapshot(conversationId));return true;}
+      if(parts[3]==='permissions'&&parts.length===4&&req.method==='POST'){sendJson(res,200,await service.permissions.change(conversationId,await readJson(req)));return true;}
+      if(parts[3]==='approvals'&&parts[5]==='decision'&&parts.length===6&&req.method==='POST'){sendJson(res,200,service.permissions.decide(conversationId,parts[4],await readJson(req)));return true;}
+      if(parts[3]==='approvals'&&parts[5]==='answer'&&parts.length===6&&req.method==='POST'){sendJson(res,200,service.permissions.answer(conversationId,parts[4],await readJson(req)));return true;}
+      if(parts[3]==='native-effects'&&parts.length===4&&req.method==='GET'){sendJson(res,200,{groups:service.permissions.effects(conversationId)});return true;}
+      if(parts[3]==='native-effects'&&parts[4]==='review'&&parts.length===5&&req.method==='POST'){sendJson(res,200,await service.permissions.reviewEffects(conversationId,await readJson(req)));return true;}
+      if(parts[3]==='native-effects'&&parts[4]==='recheck'&&parts.length===5&&req.method==='POST'){await readJson(req);sendJson(res,200,await service.permissions.recheckEffects(conversationId));return true;}
       if(parts[3]==='local'){await localRequest({req,res,url,parts,conversationId,service,readJson,sendJson});return true;}
       if(parts[3]==='attachments'&&parts[5]==='parse'&&req.method==='POST'){const body=await readJson(req),controller=new AbortController(),abort=()=>{if(!res.writableFinished)controller.abort();};res.on('close',abort);try{const input={...body,attachmentId:parts[4],signal:controller.signal};sendJson(res,200,await service.local.owned(conversationId,input,signal=>service.attachments.reparseDocument(conversationId,{...input,signal})));}finally{res.off('close',abort);}return true;}
       if(parts[3]==='attachments'&&parts[5]==='document'&&req.method==='GET'){const item=service.snapshot(conversationId).attachments.find(a=>a.id===parts[4]);if(!item)fail('SCOPE_DENIED');if(!/\.pdf$/i.test(item.name))fail('UNSUPPORTED_DOCUMENT');const options=Object.fromEntries([...url.searchParams].map(([k,v])=>[k,['page','offset','length','limit'].includes(k)?Number(v):v]));const controller=new AbortController(),abort=()=>{if(!res.writableFinished)controller.abort();};res.on('close',abort);try{sendJson(res,200,await service.attachments.blobs.documents.read(item.digest,{...options,signal:controller.signal}));}finally{res.off('close',abort);}return true;}
@@ -71,6 +78,7 @@ export async function handleCoreRequest({ req, res, url, coordinator, streams })
       const executionId = parts[2];coordinator.workspace.assertVisible('execution',executionId);
       const snapshot = runtime.read(executionId), actor = { kind: 'human', id: 'local-user', scopeId: 'web:' + snapshot.execution.conversationId };
       if (parts.length === 3 && req.method === 'GET') { sendJson(res, 200, publicExecution(snapshot)); return true; }
+      if(parts.length===5&&parts[3]==='discussion'&&parts[4]==='retry'&&req.method==='POST'){const input=await readJson(req);sendJson(res,202,await runtime.command({commandId:input.clientId,actor,kind:'discussion.retry',payload:{executionId,taskId:input.taskId}}));return true;}
       if (parts[3] === 'control' && req.method === 'POST') { const input = await readJson(req); sendJson(res, 202, await runtime.command({ commandId: input.clientId, actor, kind: 'control.' + input.action, payload: { executionId, target: input.target || { kind: 'execution', id: executionId } } })); return true; }
       if (parts[3] === 'revise' && req.method === 'POST') {
         const { clientId, attachmentIds, ...payload } = await readJson(req);

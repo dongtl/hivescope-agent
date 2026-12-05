@@ -3,12 +3,12 @@ import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { MoreHorizontal, Pencil, Trash2 } from 'lucide-react';
 export interface ManagedItem {
-    kind: 'conversation' | 'execution' | 'run';
+    kind: 'conversation' | 'execution' | 'run' | 'project';
     id: string;
     title: string;
 }
 export type ManagementAction = 'rename' | 'delete';
-export const itemName = (item: ManagedItem) => item.kind === 'conversation' ? tr("Conversation") : tr("Work history");
+export const itemName = (item: ManagedItem) => item.kind === 'project' ? tr('Project') : item.kind === 'conversation' ? tr("Conversation") : tr("Work history");
 export const shortTitle = (title: string) => { const chars = [...title]; return chars.length > 20 ? chars.slice(0, 20).join('') + '…' : title; };
 export function ItemMenu({ item, onAction }: {
     item: ManagedItem;

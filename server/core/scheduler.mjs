@@ -28,10 +28,10 @@ export function planDispatch(snapshot, resources, now) {
   let lastOrganizationAt = snapshot.execution.lastOrganizationAt ?? -Infinity;
   for (const task of snapshot.tasks) {
     if (!['ready', 'waiting_dependencies'].includes(task.status)) continue;
-    if (snapshot.execution.status !== 'running' && task.purpose !== 'team_chat') continue;
+    if (snapshot.execution.status !== 'running' && !['team_chat','project_coordination'].includes(task.purpose)) continue;
     let reason = 'independent work is ready';
     const scope = snapshot.scopes.find(s => s.id === task.scopeId), team = snapshot.teams.find(t => t.id === task.teamId);
-    let ready = !task.held && (team?.status === 'active' || (team && task.purpose === 'team_chat')) && dependencyReady(task, snapshot.tasks);
+    let ready = !task.held && (team?.status === 'active' || (team && ['team_chat','project_coordination'].includes(task.purpose))) && dependencyReady(task, snapshot.tasks);
     if (!ready) reason = task.held ? 'paused branch' : 'waiting for dependencies or team';
     try { assertRefs(scope, effectiveInputs(snapshot, task)); if (task.capabilities.some(c => !scope.toolIds.includes(c))) { ready = false; reason = 'required tool is outside grant'; } }
     catch { ready = false; reason = 'dependency material is missing a shared grant'; }

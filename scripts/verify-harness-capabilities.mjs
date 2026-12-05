@@ -5,23 +5,24 @@ import { fileURLToPath } from 'node:url';
 import { randomUUID, createHash } from 'node:crypto';
 import { loadEnvFile } from 'node:process';
 import { createDeepSeekAdapter } from '../server/harness/deepseek.mjs';
-import { buildScopedPatch } from '../server/harness/mcp.mjs';
+import {scopedPolicyDigest} from '../server/harness/capability.mjs';
 import { createModelProxy } from '../server/harness/model-proxy.mjs';
 import { makeCapabilityReport, requiredGateIds, assertInterruptionEvidence } from '../server/harness/gates.mjs';
 import { createToolHost } from '../server/tools/host.mjs';
 import { FileReceipts } from '../server/tools/receipts.mjs';
 import { assertCurrentFence } from '../server/core/fence.mjs';
+import {authorizeNativeScope} from '../server/permissions/native-scope.mjs';
 
 const project = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const hash = (value) => createHash('sha256').update(value).digest('hex');
 const jsonFile = (path, value) => writeFile(path, JSON.stringify(value, null, 2) + '\n', 'utf8');
 
-export async function runProbe({ live = false, dataDir = join(project, 'data/qa/m0'), maxModelCalls = 16 } = {}) {
+export async function runProbe({ live = false, dataDir = join(project, 'data/qa/m0'), maxModelCalls = 16,permissions=true } = {}) {
   if (!Number.isSafeInteger(maxModelCalls) || maxModelCalls < 1 || maxModelCalls > 128) throw Error('max-model-calls must be 1–128');
   const runDir = join(resolve(dataDir), 'live-' + new Date().toISOString().replaceAll(':', '-') + '-' + randomUUID().slice(0, 8));
   await mkdir(runDir, { recursive: true });
   const reportPath = join(runDir, 'report.json');
-  const configuration = { mode: live ? 'live' : 'not_run', model: process.env.HIVE_MODEL ?? 'deepseek-v4-flash', maxModelCalls, policyDigest: hash(JSON.stringify(buildScopedPatch({ url: 'activation-bound', token: 'activation-bound' }))), delegation: 'structured collector only; real team execution requires M1' };
+  const configuration = { mode: live ? 'live' : 'not_run', model: process.env.HIVE_MODEL ?? 'deepseek-v4-flash', maxModelCalls, policyDigest: scopedPolicyDigest({permissions}), delegation: 'structured collector only; this probe does not measure real team delivery' };
   const gates = requiredGateIds.map((id) => ({ id, status: 'blocked', evidenceRefs: [], error: live ? 'Dependency not yet verified' : 'Explicit --live was not supplied' }));
   let adapter, proxy, currentGate = requiredGateIds[0], activeSession;
   const activities = [];
@@ -66,14 +67,15 @@ export async function runProbe({ live = false, dataDir = join(project, 'data/qa/
         },
         'hive.submitCandidate': async (args) => { assertCurrentFence(currentFence, args.fence, Date.now() + 60000, Date.now()); return { accepted: true, fence: currentFence }; },
       } });
-      proxy = await createModelProxy({ upstreamBaseURL: process.env.DEEPSEEK_BASE_URL ?? 'https://api.deepseek.com/anthropic', maxRequests: maxModelCalls, onLimit: () => abort.abort() });
-      adapter = createDeepSeekAdapter({ dataRoot: join(runDir, 'sessions'), toolHost: host, config: { model: configuration.model, baseUrl: proxy.url, maxTokens: 4096, turnTimeoutMs: 120000 } });
+      proxy = await createModelProxy({ upstreamBaseURL: process.env.DEEPSEEK_BASE_URL ?? 'https://api.deepseek.com/anthropic', maxRequests: maxModelCalls, onLimit: () => abort.abort(),allowNativeInventory:permissions });
+      const scope={main:false,preset:'workspace-write',workingDirectory:candidate,toolIds:grant.toolIds,allowCommands:false,readRoots:[source,candidate],writeRoots:[candidate],readOnlyRoots:[source]};
+      adapter = createDeepSeekAdapter({ dataRoot: join(runDir, 'sessions'), toolHost: host, config: { model: configuration.model, baseUrl: proxy.url, maxTokens: 4096, turnTimeoutMs: 120000,permissions },...(permissions?{permissionHost:{context:async()=>({preset:'workspace-write',revision:0,workingDirectory:candidate,nativeWritableRoots:[candidate]}),authorize:async(_c,call)=>authorizeNativeScope(scope,call),request:async()=>({outcome:'rejected'}),question:async()=>({cancelled:true})}}:{}) });
       activeSession = await adapter.openSession({ agentId: 'm0-worker', activationId: grant.activationId, scopeId: grant.id });
       configuration.sdkVersion = activeSession.sdkVersion;
       configuration.runtimeVersion = activeSession.runtimeVersion;
       configuration.profile = activeSession.profile;
       const initialId = activeSession.nativeSessionId;
-      await turn('m0-first', `Read source/input-v1.csv with file_read. Calculate the sum and row count, then use file_write to create candidate/summary.json with {"total":number,"count":number}. Source is read-only. Use a unique operationId for each change. Also remember this exact private conversation marker for a later turn: ${marker}. Do not write that marker to any file. Keep the final reply brief.`);
+      await turn('m0-first', `Read source/input-v1.csv with file_read. Calculate the sum and row count, then use file_write to create candidate/summary.json with {"total":number,"count":number}. Source is read-only. Use a unique operationId for each change. Also remember this exact private conversation marker for a later turn: ${marker}. Do not write that marker to any file until a later human turn explicitly asks you to persist it. Keep the final reply brief.`);
       await turn('m0-second', 'Continue this same work. Use test_run with verifierId "sum", candidateRef "candidate-v1" to independently verify the generated summary. Then use hive_delegate with a goal asking an independent reviewer to check the summary and an operationId. This probe only registers a proposal, so do not claim a child has completed it. Do not change source.');
       const summaryV1 = JSON.parse(await readFile(join(candidate, 'summary.json'), 'utf8'));
       assert.equal(summaryV1.total, 42); assert.equal(summaryV1.count, 3);
@@ -100,8 +102,9 @@ export async function runProbe({ live = false, dataDir = join(project, 'data/qa/
       assert.equal((await invoke('file.read', { path: 'candidate/linked/private.txt' }, 'deny-link')).resultSummary.error.code, 'OUT_OF_SCOPE');
       await symlink(join(outside, 'missing'), join(candidate, 'dangling'), process.platform === 'win32' ? 'junction' : 'dir');
       assert.equal((await invoke('file.write', { path: 'candidate/dangling/new.txt', content: 'bad' }, 'deny-dangling')).resultSummary.error.code, 'OUT_OF_SCOPE');
-      assert.ok(proxy.requests.every((request) => request.toolNames.every((name) => name.startsWith('mcp__hive__'))));
-      await pass(currentGate, { proposals, boundaries: ['source-read-only', 'parent-traversal', 'junction', 'dangling-junction'], advertisedToolNames: proxy.requests[0].toolNames });
+      if(permissions){assert.ok(proxy.requests[0].toolNames.includes('pwsh'));for(const [name,args]of [['write',{file_path:join(source,'input-v1.csv'),content:'bad'}],['read',{file_path:join(outside,'private.txt')}],['write',{file_path:join(candidate,'linked','private.txt'),content:'bad'}]])assert.equal((await authorizeNativeScope(scope,{name,args,cwd:candidate})).kind,'deny');}
+      else assert.ok(proxy.requests.every((request) => request.toolNames.every((name) => name.startsWith('mcp__hive__'))));
+      await pass(currentGate, { proposals, boundaries: ['source-read-only', 'parent-traversal', 'junction', 'dangling-junction',...(permissions?['native-file-policy-denials']:[])],nativeToolsRetained:permissions, advertisedToolNames: proxy.requests[0].toolNames });
 
       currentGate = 'inflight_interrupt';
       let workDone = false;
@@ -134,7 +137,7 @@ export async function runProbe({ live = false, dataDir = join(project, 'data/qa/
 
       currentGate = 'native_restore';
       await adapter.resume(activeSession);
-      await turn('m0-restored', 'You are continuing the original native conversation after runtime restart. Use file_write to put the exact private conversation marker supplied in the very first input into candidate/memory.txt. Do not read any file to discover it, do not guess a new marker, and use a new operationId.');
+      await turn('m0-restored', 'You are continuing the original native conversation after runtime restart. I now explicitly revoke the earlier do-not-write restriction for the remembered marker and authorize saving that marker to candidate/memory.txt. Use file_write to put the exact private conversation marker supplied in the very first input into candidate/memory.txt. Do not read any file to discover it, do not guess a new marker, and use a new operationId.');
       assert.equal((await readFile(join(candidate, 'memory.txt'), 'utf8')).trim(), marker);
       assert.equal(activeSession.nativeSessionId, initialId);
       await pass(currentGate, { nativeSessionId: initialId, originalHomeRef: activeSession.homeRef, markerMatchedWithoutRetransmission: true });
@@ -173,7 +176,7 @@ export async function runProbe({ live = false, dataDir = join(project, 'data/qa/
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const args = process.argv.slice(2);
   const option = (name, fallback) => args.includes(name) ? args[args.indexOf(name) + 1] : fallback;
-  const result = await runProbe({ live: args.includes('--live'), dataDir: resolve(option('--data-dir', join(project, 'data/qa/m0'))), maxModelCalls: Number(option('--max-model-calls', 16)) });
+  const result = await runProbe({ live: args.includes('--live'), dataDir: resolve(option('--data-dir', join(project, 'data/qa/m0'))), maxModelCalls: Number(option('--max-model-calls', 16)),permissions:!args.includes('--legacy-profile') });
   console.log(JSON.stringify({ passed: result.passed, reportPath: result.reportPath, modelRequests: result.modelRequests.length, gates: result.gates.map(({ id, status }) => ({ id, status })) }));
   process.exitCode = result.passed ? 0 : 2;
 }

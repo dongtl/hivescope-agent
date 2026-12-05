@@ -4,6 +4,7 @@ import { fail, required, digest } from './contracts.mjs';
 import { grant, assertRefs, shareRefs } from './scopes.mjs';
 import { wakeRequestSource } from './collaboration.mjs';
 import { retryChat } from './team-chat.mjs';
+import { guardDiscussion } from './discussion.mjs';
 export const newId = prefix => `${prefix}_${randomUUID()}`;
 export function descendant(teams, childId, ancestorId) {
   const visited = new Set();
@@ -39,6 +40,7 @@ export function authority(snapshot, agent, teamId, leader = true) {
   if (agent && ((leader && !['queen', 'lead'].includes(agent.role)) || !descendant(snapshot.teams, teamId, agent.teamId))) fail('SCOPE_DENIED');
 }
 export function organize(snapshot, actor, kind, p, emit, now) {
+  guardDiscussion(snapshot,actor,kind,p);
   const agent = authenticate(snapshot, actor);
   const scopeOf = id => snapshot.scopes.find(s => s.id === id);
   if(kind==='team.chat.retry'){if(actor.kind!=='human')fail('SCOPE_DENIED');return retryChat(snapshot,p.messageId,emit);}
@@ -52,8 +54,8 @@ export function organize(snapshot, actor, kind, p, emit, now) {
     const parentScope = scopeOf(parent.scopeId);
     assertRefs(agent ? scopeOf(agent.scopeId) : parentScope, p.inputs ?? []);
     const leadId = newId('agent'), scopeId = newId('scope');
-    snapshot.teams.push({ id, name: p.name, parentId: parent.id, leadId, scopeId, status: 'active', createdAt: now });
-    snapshot.scopes.push(grant({ id: scopeId, conversationId: snapshot.execution.conversationId, executionId: snapshot.execution.id, teamId: id, parentScopeId: parent.scopeId, readRefs: p.inputs || [], writeRootRef: newId('workspace') }));
+    snapshot.teams.push({ id, name: p.name, projectTeamId:p.projectTeamId||null,parentId: parent.id, leadId, scopeId, status: 'active', createdAt: now });
+    snapshot.scopes.push(grant({ id: scopeId, conversationId: snapshot.execution.conversationId, executionId: snapshot.execution.id, teamId: id, parentScopeId: parent.scopeId, readRefs: p.inputs || [], writeRootRef: newId('workspace'),toolIds:[...parentScope.toolIds] }));
     snapshot.agents.push({ id: leadId, name: p.name + (snapshot.execution.locale==='en'?' lead':'负责人'), role: 'lead', teamId: id, scopeId, activationId: newId('activation'), status: 'idle', capabilities: [...parentScope.toolIds], createdAt: now });
     emit('team.created', { teamId: id, parentId: parent.id, leadId, scopeId });
     return { teamId: id, leadId, scopeId };
@@ -70,6 +72,7 @@ export function organize(snapshot, actor, kind, p, emit, now) {
     if (p.capabilities.some(c => !scope.toolIds.includes(c))) fail('SCOPE_DENIED', 'Capability exceeds team grant');
     const task = { id, title: p.title, goal: p.goal, teamId: team.id, scopeId: scope.id, dependencyIds: [...p.dependencyIds], inputs: structuredClone(p.inputs), acceptance: structuredClone(p.acceptance), capabilities: [...p.capabilities], writeHints: [...p.writeHints], taskVersion: 1, inputDigest: digest({ goal: p.goal, inputs: p.inputs, acceptance: p.acceptance }), status: p.dependencyIds.length ? 'waiting_dependencies' : 'ready', ownerId: null, attemptId: null, leaseId: null, leaseExpiresAt: null, delegatedBy: actor.id, parentTaskId: agent?.taskId || null, createdAt: now };
     snapshot.tasks.push(task); assertDag(snapshot.tasks);
+    if(snapshot.execution.mode==='discussion'){task.purpose='discussion';task.acceptance={kind:'conversation'};}
     const parentId = p.parentTaskId || agent?.taskId;
     if (parentId) {
       const parent = snapshot.tasks.find(t => t.id === parentId); if (!parent || parent.id === task.id) fail('DEPENDENCY_CYCLE');

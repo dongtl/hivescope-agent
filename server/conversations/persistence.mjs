@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { digest, fail, stream } from '../core/contracts.mjs';
-const kinds = { connections:'connection',messages: 'message', attachments: 'attachment', uploads: 'upload', toolReceipts: 'conversationToolReceipt', questions: 'question' };
+const kinds = { connections:'connection',messages: 'message', attachments: 'attachment', uploads: 'upload', toolReceipts: 'conversationToolReceipt', questions: 'question', approvals:'approval',permissionChanges:'permissionChange' };
 export const id = prefix => prefix + '_' + randomUUID();
 export function clientIdentity(value) {
   if (typeof value !== 'string' || !/^[A-Za-z0-9_-]{8,90}$/.test(value)) fail('INVALID_COMMAND', '请提供有效操作编号');

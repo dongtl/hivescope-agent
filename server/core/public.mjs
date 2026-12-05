@@ -1,9 +1,9 @@
 const fields = {
-  execution: 'id conversationId locale goal status createdAt finishedAt version',
-  team: 'id name parentId leadId scopeId status createdAt version',
-  agent: 'id name role teamId status taskId createdAt retiredAt retiredReason lostAt reason version',
+  execution: 'id conversationId locale goal mode status createdAt finishedAt version',
+  team: 'id name description projectTeamId parentId leadId scopeId status createdAt version',
+  agent: 'id name role projectMemberId teamId status taskId createdAt retiredAt retiredReason lostAt reason version',
   task: 'id teamId title goal status purpose chatMessageId locale humanRequestId reason taskVersion ownerId preferredAgentId dependencyIds held outputVerified nativeStopConfirmed acceptance artifactRefs createdAt startedAt finishedAt version',
-  request: 'id sourceTaskId fromTeamId toTeamId requestKind message status rounds blocking question evidenceRefs response createdAt version',
+  request: 'id external projectRequestId requestVersion sourceTaskId fromTeamId toTeamId requestKind message status rounds blocking question evidenceRefs response createdAt version',
   artifact: 'id path version digest size taskId candidateId inputDigest verified status verificationId publishedAt workspaceDelta',
   artifactVersion: 'id path version artifactId artifactVersion digest size taskId candidateId inputDigest verified status verificationId publishedAt workspaceDelta',
   candidate: 'id status digest files localChangeSet fence createdAt version',
@@ -15,10 +15,11 @@ const select = (value, keys) => Object.fromEntries(keys.split(' ').filter(k => v
 export function publicEntity(kind, body) {
   if (!body || !fields[kind]) return null;
   const value = select(body, fields[kind]);
+  if(kind==='execution'&&body.discussion)value.discussion=select(body.discussion,'outcome round maxRounds');
   if (value.acceptance) value.acceptance = select(value.acceptance, 'verifierId kind description');
   if (value.fence) value.fence = select(value.fence, 'taskId taskVersion inputDigest');
   if (value.sender) value.sender = select(value.sender, 'kind id');
-  if (value.response) value.response = select(value.response, 'outcome message evidenceRefs');
+  if (value.response) value.response = typeof value.response==='string'?{message:value.response}:select(value.response, 'outcome message evidenceRefs');
   if (value.result) {
     const result = value.result, metrics = data => data && typeof data === 'object' ? Object.fromEntries(['count','sum'].filter(k=>Number.isFinite(data[k])).map(k=>[k,data[k]])) : undefined;
     value.result = select(result, 'passed exitCode accepted actorId');
@@ -30,7 +31,7 @@ export function publicEntity(kind, body) {
 }
 export function publicChanges(changes) { return changes.filter(c => fields[c.kind]).map(c => ({ kind: c.kind, id: c.id, version: c.version, body: publicEntity(c.kind, c.body) })); }
 export function publicEvent(event) {
-  const data = select(event.data || {}, 'executionId conversationId connectionId applyId manifestRef fileCount changes conversationId teamId parentId leadId agentId taskId taskIds directTaskIds affectedTaskIds messageId requestId controlId candidateId verificationId fromTeamId toTeamId fromScopeId toScopeId status state action target reason error finishReason confirmed restored outcome text refs files publicChanges');
+  const data = select(event.data || {}, 'projectId projectTeamId projectConnectionId materialId factId grantVersion requestVersion executionId conversationId connectionId applyId manifestRef fileCount changes conversationId teamId parentId leadId agentId taskId taskIds directTaskIds affectedTaskIds messageId requestId controlId candidateId verificationId fromTeamId toTeamId fromScopeId toScopeId status state action target reason error finishReason confirmed restored outcome text refs files publicChanges');
   if (event.data?.activity) {
     const activity = event.data.activity;
     data.activity = { kind: activity.kind, at: activity.at, data: select(activity.data || {}, 'tool state outcome errorCode text') };

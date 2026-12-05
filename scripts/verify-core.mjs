@@ -9,7 +9,7 @@ import { Runtime, CoreStore, VerifierRegistry, createResourceGates, createExecut
 import { ModelGate } from '../server/model-gate.mjs';
 import { ArtifactStore } from '../server/artifacts/store.mjs';
 import { createModelProxy } from '../server/harness/model-proxy.mjs';
-import { buildScopedPatch } from '../server/harness/mcp.mjs';
+import {scopedPolicyDigest} from '../server/harness/capability.mjs';
 import { bytesDigest } from '../server/artifacts/store.mjs';
 import { definition, sourceFiles } from '../examples/core-code-workspace/workflow.mjs';
 const project = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -61,7 +61,7 @@ export async function runCoreValidation({ live = false, simulate = false, single
   const startedAt = Date.now(), peak = { models: 0, tools: 0, processes: 0 };
   report.configuration.organization = singleAgent ? 'one logical worker, direct delivery, no teams delegated' : report.configuration.organization;
   report.configuration.singleAgent = singleAgent;
-  report.configuration.policyDigest = bytesDigest(JSON.stringify(buildScopedPatch({ url: 'activation-bound', token: 'activation-bound' })));
+  report.configuration.policyDigest = scopedPolicyDigest();
   try {
     if (live) {
       try { loadEnvFile(process.env.HIVE_ENV_FILE || join(project, '.env')); } catch (e) { if (e.code !== 'ENOENT') throw e; }

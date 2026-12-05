@@ -91,7 +91,7 @@ export class AttachmentService {
   resolve(conversationId, attachmentIds) {
     if (!Array.isArray(attachmentIds) || attachmentIds.length > this.policy.policy.maxAttachments || attachmentIds.some(id => typeof id !== 'string')) fail('INVALID_COMMAND', '资料列表无效');
     const c = this.persistence.load(conversationId);
-    return [...new Set(attachmentIds)].map(attachmentId => { const a = c.attachments.find(a => a.id === attachmentId); if (!a) fail('SCOPE_DENIED', '资料不属于当前对话'); if (a.parseStatus !== 'ready') fail('ATTACHMENT_NOT_READY', '资料尚不可读取'); return { kind: 'attachment', id: a.id, version: a.materialVersion, digest: a.digest }; });
+    return [...new Set(attachmentIds)].map(attachmentId => { const a = c.attachments.find(a => a.id === attachmentId); if (!a) fail('SCOPE_DENIED', '资料不属于当前对话'); if(this.local&&!this.local.readable(a.id))fail('LOCAL_CONNECTION_REVOKED');if (a.parseStatus !== 'ready') fail('ATTACHMENT_NOT_READY', '资料尚不可读取'); return { kind: 'attachment', id: a.id, version: a.materialVersion, digest: a.digest }; });
   }
   async close() { this.closed = true; for (const { stream,controller } of this.active.values()){controller.abort();stream.destroy?.();} await Promise.allSettled([...this.operations]); }
 }

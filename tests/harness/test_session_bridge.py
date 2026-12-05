@@ -6,6 +6,7 @@ from types import SimpleNamespace
 import unittest
 import json
 import tempfile
+import queue
 from unittest.mock import patch
 from io import BytesIO
 
@@ -124,6 +125,70 @@ class BridgeTests(unittest.TestCase):
             self.assertTrue(self.bridge.harness.stop.is_set())
             self.assertFalse(self.bridge.worker.is_alive())
             self.assertNotIn('options', evidence)
+
+    def prepare_approval(self):
+        class ApprovalHarness(FakeHarness):
+            def __init__(self, **kwargs):
+                super().__init__(**kwargs)
+                self.incoming = queue.Queue()
+                self.answers = []
+                self.client.next_request = self.next_request
+                self.client.respond = lambda wire_id, result: self.answers.append((wire_id, result))
+            def next_request(self):
+                value = self.incoming.get()
+                if isinstance(value, Exception):
+                    raise value
+                return value
+            def close(self):
+                self.incoming.put(RuntimeError('closed'))
+                super().close()
+        self.bridge.factory = ApprovalHarness
+        self.call('open', 'open', nativeSessionId='native-1', options={'profile': 'sdk', 'approval_requests': True})
+        self.call('work', 'input', input='block', requestId='logical-work')
+        self.assertTrue(self.bridge.harness.started.wait(1))
+        self.bridge.notification('work', 'logical-work', SimpleNamespace(method='session.event', payload={'sessionId': 'native-1', 'event': {'type': 'tool/call', 'data': {'callId': 'call-one', 'arguments': '{"path":"candidate/one.txt"}'}}}))
+        self.bridge.harness.incoming.put(SimpleNamespace(id='wire-one', method='approval/request', payload={'sessionId': 'native-1', 'toolName': 'mcp__hive__file_write', 'callId': 'call-one'}))
+        until = time.monotonic() + 1
+        while time.monotonic() < until:
+            values = [e['payload'] for e in self.events if e['type'] == 'approval_request']
+            if values:
+                return values[-1]
+            time.sleep(0.005)
+        self.fail('No native approval was forwarded')
+
+    def test_approval_uses_sdk_response_once_with_exact_original_arguments(self):
+        approval = self.prepare_approval()
+        try:
+            self.assertEqual(approval['arguments'], {'path': 'candidate/one.txt'})
+            self.call('answer', 'approval', approvalId=approval['approvalId'], requestId='logical-work', outcome='allowed-once')
+            self.assertTrue(self.wait_response('answer')['payload']['delivered'])
+            self.call('duplicate', 'approval', approvalId=approval['approvalId'], requestId='logical-work', outcome='allowed-once')
+            self.assertEqual(self.wait_response('duplicate')['type'], 'error')
+            self.assertEqual(self.bridge.harness.answers, [('wire-one', {'outcome': 'allowed-once'})])
+        finally:
+            self.call('cancel', 'cancel')
+
+    def test_cancel_withdraws_pending_approval_and_late_response_cannot_grant(self):
+        approval = self.prepare_approval()
+        harness = self.bridge.harness
+        self.call('cancel', 'cancel')
+        self.call('late', 'approval', approvalId=approval['approvalId'], requestId='logical-work', outcome='allowed-once')
+        self.assertEqual(self.wait_response('late')['type'], 'error')
+        self.assertEqual(harness.answers, [('wire-one', {'outcome': 'cancelled'})])
+        self.assertFalse(self.bridge.approval_thread.is_alive())
+
+    def test_wrong_input_and_invalid_outcome_do_not_consume_native_approval(self):
+        approval = self.prepare_approval()
+        try:
+            self.call('wrong', 'approval', approvalId=approval['approvalId'], requestId='different-input', outcome='allowed-once')
+            self.assertEqual(self.wait_response('wrong')['type'], 'error')
+            self.call('invalid', 'approval', approvalId=approval['approvalId'], requestId='logical-work', outcome='always-allow')
+            self.assertEqual(self.wait_response('invalid')['type'], 'error')
+            self.assertEqual(self.bridge.harness.answers, [])
+            self.call('reject', 'approval', approvalId=approval['approvalId'], requestId='logical-work', outcome='rejected')
+            self.assertEqual(self.bridge.harness.answers, [('wire-one', {'outcome': 'rejected'})])
+        finally:
+            self.call('cancel', 'cancel')
 
 
 if __name__ == '__main__':

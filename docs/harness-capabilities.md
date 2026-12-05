@@ -1,14 +1,16 @@
 # Harness capability evidence
 
+Current V2 uses the full official `sdk` profile and integrated permission/approval UI. See [permissions and approvals](en/permissions.md).
+
 [English](en/harness-capabilities.md) · [简体中文](harness-capabilities.zh-CN.md) · [文档索引](README.md)
 
-M0 live validation passed on 2026-12-02 with the configured DeepSeek service: 13 actual model requests within a cap of 16. Product migration is not yet implemented; M1 builds the multi-team core after stage review.
+Historical M0 live validation passed on 2026-12-02 with the configured DeepSeek service: 13 actual model requests within a cap of 16. This is historical adapter-stage evidence. The full SDK configuration passed a new six-gate configured-provider probe on 2026-12-05 using 14 requests within a cap of 16.
 
 The installed SDK and runtime are both 0.2.2rc2. `scripts/probe-harness.py` inspects installed public signatures and source; `--initialize` additionally launches an isolated native runtime and checks a working-directory RPC without making a model request. The probe uses a dummy credential and an unreachable local endpoint, never the project credential.
 
-The V1 bridge remains unchanged: `sdk-minimal`, a new attempt home, JSON result per attempt. New profile patches will only be supplied to the V2 adapter. Rollback is to close the V2 bridge and continue V1 with its existing configuration; no global profiles or SDK packages are edited.
+The V1 bridge remains unchanged: `sdk-minimal`, a new attempt home, JSON result per attempt. The V2 default now uses the full `sdk` profile through its own public composition patch. Rollback is to close the V2 bridge and continue V1 with its existing configuration; no global profiles or SDK packages are edited.
 
-The upstream [SDK guide](https://github.com/deepseek-ai/deepseek-harness/blob/master/docs/user/guide/python-sdk.md) describes profile patches and native persistence. The [minimal bundle](https://github.com/deepseek-ai/deepseek-harness/blob/master/packages/bundle/sdk-minimal/cordis.patch.yml) contains a full-access persistent shell. Its working directory is not a file-access boundary. M0 must disable these tools and verify only the scoped host is advertised before using any user material.
+The upstream [SDK guide](https://github.com/deepseek-ai/deepseek-harness/blob/master/docs/user/guide/python-sdk.md) describes profile patches and native persistence. The [minimal bundle](https://github.com/deepseek-ai/deepseek-harness/blob/master/packages/bundle/sdk-minimal/cordis.patch.yml) contains a full-access persistent shell. Its working directory is not a file-access boundary. Historical M0 disabled these tools; the current full profile retains them and uses native permission policy plus public HiveScope authorization hooks.
 
 Candidate tool integration is the built-in [MCP client](https://github.com/deepseek-ai/deepseek-harness/blob/master/packages/mcp/mcp-client/README.md). Upstream documentation is guidance; the installed runtime's observed configuration, advertised tools and receipts determine support.
 
@@ -16,7 +18,7 @@ Candidate tool integration is the built-in [MCP client](https://github.com/deeps
 
 The V2 adapter uses an activation-bound, authenticated local MCP tools endpoint. Authentication and tracing IDs are independent. Opening an activation is single-flight, references returned to callers are copies, and native identity/profile/version receipts are checked before persistence. Duplicate input IDs are durably rejected across reopening. Unexpected exits close the MCP endpoint, stop its tools, retain unknown effects and require confirmed native termination before reconnecting.
 
-The installed runtime was observed to advertise only granted `mcp__hive__*` tools after applying the scoped patch. All persistent shells, native image/file tools and `tool-working-directory` are disabled. The last row exists in the [0.2.2-rc.2 bundle](https://github.com/deepseek-ai/deepseek-harness/blob/ddac96760b6edf8fa0fe17cbdcf0b512f4c12b2c/packages/bundle/sdk-minimal/cordis.patch.yml), even though the newer master no longer includes it. V1 profiles and SDK installation were not changed.
+In the historical M0 minimal-profile fixture, the runtime was observed to advertise only granted `mcp__hive__*` tools after applying the scoped patch. Those historical fixtures disabled persistent shells, native image/file tools and `tool-working-directory`; the current V2 full SDK composition does not. The last row exists in the [0.2.2-rc.2 bundle](https://github.com/deepseek-ai/deepseek-harness/blob/ddac96760b6edf8fa0fe17cbdcf0b512f4c12b2c/packages/bundle/sdk-minimal/cordis.patch.yml), even though the newer master no longer includes it. V1 profiles and SDK installation were not changed.
 
 There is no session-interrupt method in the installed SDK protocol. One bridge owns one activation, so cancellation uses the existing native `shutdown` RPC and validates its empty result with the SDK's required `response_model`. It waits for native teardown and owned verifier cancellation. A checkpoint closes/flushed the native runtime; continuation restores the original native ID and home. An unconfirmed stop is `unknown`, and tool effects may separately require reconciliation.
 

@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { digest } from './contracts.mjs';
 
 export function requestSatisfied(request) {
+  if(request.external)return ['rejected','resolved'].includes(request.status);
   return ['rejected', 'resolved'].includes(request.status) || (request.status === 'accepted' && (request.requestKind !== 'share' || request.shareCompleted === true));
 }
 export function blockingRequests(snapshot, task) {
@@ -24,7 +25,7 @@ export function wakeRequestSource(snapshot, request) {
 }
 const liveTask = task => !['done', 'cancelled', 'conflict'].includes(task.status);
 export function coordinationNeeded(snapshot) {
-  return snapshot.requests.filter(r => r.sourceTaskId && !requestSatisfied(r) && !['blocked', 'escalated'].includes(r.status) && !snapshot.tasks.some(t => t.coordinationRequestId === r.id && liveTask(t)));
+  return snapshot.requests.filter(r => !r.external && r.sourceTaskId && !requestSatisfied(r) && !['blocked', 'escalated'].includes(r.status) && !snapshot.tasks.some(t => t.coordinationRequestId === r.id && liveTask(t)));
 }
 export function createCoordinationWork(snapshot, emit, now) {
   for (const request of coordinationNeeded(snapshot)) {

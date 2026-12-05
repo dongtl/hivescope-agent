@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { digest, fail } from './contracts.mjs';
-export function businessComplete(snapshot) { const tasks=snapshot.tasks.filter(t=>t.purpose!=='team_chat');return tasks.length>0&&tasks.every(t=>['done','cancelled'].includes(t.status)||(t.successorTaskId&&tasks.some(n=>n.id===t.successorTaskId&&n.status==='done'))); }
+export function businessComplete(snapshot) { const tasks=snapshot.tasks.filter(t=>!['team_chat','project_coordination'].includes(t.purpose));return tasks.length>0&&tasks.every(t=>['done','cancelled'].includes(t.status)||(t.successorTaskId&&tasks.some(n=>n.id===t.successorTaskId&&n.status==='done'))); }
 export function retryChat(snapshot, messageId, emit) {
   const source=snapshot.messages.find(m=>m.id===messageId&&m.sender.kind==='human'),task=snapshot.tasks.find(t=>t.purpose==='team_chat'&&t.chatMessageId===messageId);
   if(!source||!task)fail('TASK_NOT_FOUND');

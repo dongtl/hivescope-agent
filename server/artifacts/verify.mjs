@@ -33,12 +33,14 @@ export function attachArtifacts(runtime, { dataDir, verifiers, blobs = new Artif
       }
       if (ref.kind === 'artifact') {
         const item = runtime.read(executionId).artifactVersions.find(v => v.artifactId === ref.id && v.artifactVersion === ref.version && v.digest === ref.digest);
+        if (!item&&runtime.projects){const shared=runtime.projects.materials.forExecution(executionId,ref);return {path:shared.path,digest:shared.digest,size:shared.size};}
         if (!item) fail('MATERIAL_NOT_FOUND');
         return { path: item.path, digest: item.digest, size: item.size,workspaceDelta:item.workspaceDelta===true };
       }
       const execution = runtime.read(executionId).execution;
       const c = runtime.repository.loadConversation(execution.conversationId);
       const attachment = c.attachments.find(a => a.id === ref.id && (a.materialVersion || a.version) === ref.version && a.digest === ref.digest);
+      if (!attachment&&runtime.projects){const shared=runtime.projects.materials.forExecution(executionId,ref);return {path:shared.path,digest:shared.digest,size:shared.size};}
       if (!attachment) fail('MATERIAL_NOT_FOUND');
       return { path: attachment.storageName || attachment.name, digest: ref.digest, size: attachment.size };
     },

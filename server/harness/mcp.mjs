@@ -1,6 +1,7 @@
 import http from 'node:http';
-import { randomUUID, timingSafeEqual } from 'node:crypto';
+import { randomUUID, timingSafeEqual, createHash } from 'node:crypto';
 import { once } from 'node:events';
+import {nativeReceiptCallId} from '../permissions/effects.mjs';
 
 const str = { type: 'string' };
 const definitions = {
@@ -14,19 +15,25 @@ const definitions = {
   hive_delegate: { tool: 'hive.delegate', description: 'Submit a structured child-work proposal to HiveScope. A receipt is registration, not completion.', properties: { goal: str, operationId: str }, required: ['goal', 'operationId'], additional: true },
   hive_request: { tool: 'hive.request', description: 'Request help or share permitted evidence through the coordinator.', properties: { operationId: str }, required: ['operationId'], additional: true },
   hive_submitCandidate: { tool: 'hive.submitCandidate', description: 'Submit a candidate for independent verification and fenced publication.', properties: { operationId: str }, required: ['operationId'], additional: true },
-  hive_startExecution: { tool: 'hive.startExecution', description: 'Start real work only when the user asks for a deliverable. Do not start work for ordinary discussion or uploading alone. Never ask for agent counts.', properties: { goal: str, attachmentIds: { type: 'array', items: str }, acceptance: { type: 'object' }, operationId: str }, required: ['goal', 'operationId'] },
+  hive_startExecution: { tool: 'hive.startExecution', description: 'Start real work only when the user asks for a deliverable. Do not start work for ordinary discussion or uploading alone. Never ask for agent counts. projectMaterialIds selects authorized fixed-version entries from the project source catalog.', properties: { goal: str, attachmentIds: { type: 'array', items: str }, projectMaterialIds: {type:'array',items:str}, acceptance: { type: 'object' }, operationId: str }, required: ['goal', 'operationId'] },
   hive_control: { tool: 'hive.control', description: 'Register pause/resume/cancel for the selected work or a specific team/task. Read the receipt; quiescing is not settled.', properties: { executionId: str, action: { type: 'string', enum: ['pause', 'resume', 'cancel'] }, target: { type: 'object' }, operationId: str }, required: ['action', 'operationId'] },
   hive_revise: { tool: 'hive.revise', description: 'Register revised requirements for selected work and affected tasks. Only committed results establish the revision.', properties: { executionId: str, taskIds: { type: 'array', items: str }, goal: str, attachmentIds: { type: 'array', items: str }, acceptance: { type: 'object' }, operationId: str }, required: ['operationId'] },
   hive_askHuman: { tool: 'hive.askHuman', description: 'Ask a concrete business question with optional choices in the conversation.', properties: { question: str, options: { type: 'array', items: str }, operationId: str }, required: ['question', 'operationId'] },
   hive_progress: { tool: 'hive.progress', description: 'Read current committed work, task, delivery and question summaries. No private team history is returned.', properties: {}, required: [] },
+  hive_proposeDecision:{tool:'hive.proposeDecision',description:'Register a versioned proposed project convention or conclusion. Human confirmation is required; this tool cannot approve or confirm it. evidenceMaterialIds refer to already shared project sources.',properties:{text:str,evidenceMaterialIds:{type:'array',items:str},supersedesFactId:str,operationId:str},required:['text','operationId']},
+  hive_startDiscussion:{tool:'hive.startDiscussion',description:'Organize a real read-only swarm discussion when the user asks for multiple perspectives or to talk with teams. Choose useful participants or reuse explicit projectTeamIds; never ask the user to predict a member count. No file-delivery acceptance is needed. Workers cannot write, run commands or publish.',properties:{question:str,participants:{type:'array',items:{type:'object',properties:{name:str,role:str,projectTeamId:str},additionalProperties:false}},attachmentIds:{type:'array',items:str},projectMaterialIds:{type:'array',items:str},operationId:str},required:['question','operationId']},
 };
 
+export const scopedToolDefinitions=()=>structuredClone(definitions);
+
 /** Minimal stateless MCP tools server bound to one activation, not a general HTTP proxy. */
-export async function createMcpHost({ toolHost, session, getRequest, onActivity }) {
-  const token = randomUUID();
+export async function createMcpHost({ toolHost, session, getRequest, onActivity = () => {}, nativePolicy }) {
+  const token = randomUUID(), policyToken = randomUUID() + randomUUID();
+  const canonical = value => value && typeof value === 'object' ? Array.isArray(value) ? value.map(canonical) : Object.fromEntries(Object.keys(value).sort().map(k => [k, canonical(value[k])])) : value;
+  const permitKey = (requestId, name, args) => createHash('sha256').update(JSON.stringify([requestId, name, canonical(args)])).digest('hex');
   const allowed = new Set(await toolHost.describe?.(session) ?? []);
   const tools = Object.entries(definitions).filter(([, value]) => allowed.has(value.tool));
-  const pending = new Map();
+  const pending = new Map(), permits = new Map(), nativeCalls = new Map();
   let closing = false;
   const reply = (res, status, body) => {
     res.writeHead(status, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
@@ -48,7 +55,34 @@ export async function createMcpHost({ toolHost, session, getRequest, onActivity 
         return reply(res, 202);
       }
       let result;
-      if (rpc.method === 'initialize') result = { protocolVersion: rpc.params?.protocolVersion ?? '2025-03-26', capabilities: { tools: {} }, serverInfo: { name: 'hivescope-scoped-tools', version: '0.1.0' } };
+      if (rpc.method === 'hive/native-policy') {
+        const secret = Buffer.from(req.headers['x-hive-policy'] || ''), expected = Buffer.from(policyToken);
+        if (!nativePolicy || secret.length !== expected.length || !timingSafeEqual(secret, expected)) throw Error('Native policy channel is not owned');
+        const p = rpc.params, current = getRequest();
+        if (p?.op === 'catalog') {
+          await nativePolicy(p);
+          result = {accepted:true};
+        } else {
+        if (!p || !['check','start','finish','unknown'].includes(p.op) || typeof p.name !== 'string' || typeof p.callId !== 'string' || !current) throw Error('Invalid native policy request');
+        const key = JSON.stringify([current.requestId,p.sessionId||session.nativeSessionId,p.callId]);
+        if (p.op === 'check') {
+          if (closing || current.cancelled) throw Error('Native invocation is no longer current');
+          const decision = await nativePolicy({...p,requestId:current.requestId});
+          result = {accepted:true,decision:decision || {kind:'allow'}};
+        } else if (p.op === 'start') {
+          if (closing || current.cancelled || nativeCalls.has(key)) throw Error('Native invocation is no longer current');
+          await nativePolicy({...p, requestId: current.requestId});
+          nativeCalls.set(key, {...p, requestId: current.requestId, state: 'started'});
+          if (p.name.startsWith('mcp__hive__')) permits.set(permitKey(current.requestId, p.name.slice(11), p.args), {callId: p.callId, expires: Date.now() + 60000});
+        } else {
+          const call = nativeCalls.get(key);
+          if (!call || call.name !== p.name || permitKey(current.requestId,p.name,call.args) !== permitKey(current.requestId,p.name,p.args)) throw Error('Native settlement does not match its invocation');
+          try{await nativePolicy({...p, requestId: current.requestId});call.state=p.op==='unknown'?'unknown':p.failed?'failed':'finished';}catch(error){call.state='unknown';throw error;}
+        }
+        result ||= {accepted: true};
+        }
+      }
+      else if (rpc.method === 'initialize') result = { protocolVersion: rpc.params?.protocolVersion ?? '2025-03-26', capabilities: { tools: {} }, serverInfo: { name: 'hivescope-scoped-tools', version: '0.1.0' } };
       else if (rpc.method === 'ping') result = {};
       else if (rpc.method === 'tools/list') result = { tools: tools.map(([name, value]) => ({ name, description: value.description, inputSchema: { type: 'object', properties: value.properties, required: value.required, additionalProperties: value.additional ?? false,...(value.oneOf?{oneOf:value.oneOf}:{}) } })) };
       else if (rpc.method === 'tools/call') {
@@ -56,6 +90,11 @@ export async function createMcpHost({ toolHost, session, getRequest, onActivity 
         const current = getRequest();
         const definition = tools.find(([name]) => name === rpc.params?.name)?.[1];
         if (closing || !current || current.cancelled || !definition) throw Error('Tool unavailable for this activation');
+        if (nativePolicy) {
+          const key = permitKey(current.requestId, rpc.params.name, rpc.params.arguments ?? {}), permit = permits.get(key);
+          if (!permit || permit.expires < Date.now()) throw Error('Tool has no current native execution permit');
+          permits.delete(key);
+        }
         const { operationId, ...args } = rpc.params.arguments ?? {};
         if (definition.required.includes('operationId') && (typeof operationId !== 'string' || !operationId || operationId.length > 90)) throw Error('Stable operationId required');
         const callId = operationId ?? 'mcp-' + randomUUID();
@@ -70,19 +109,22 @@ export async function createMcpHost({ toolHost, session, getRequest, onActivity 
         result = { content: [{ type: 'text', text: JSON.stringify(receipt.resultSummary) }], structuredContent: { receipt }, isError: receipt.state !== 'succeeded' };
       } else return reply(res, 200, { jsonrpc: '2.0', id: rpc.id, error: { code: -32601, message: 'Unsupported MCP method' } });
       if (!res.destroyed) reply(res, 200, { jsonrpc: '2.0', id: rpc.id, result });
-    } catch {
-      if (!res.destroyed) reply(res, 200, { jsonrpc: '2.0', id: rpc?.id ?? null, error: { code: -32602, message: 'Scoped tool request rejected' } });
+    } catch(error) {
+      const code=typeof error.code==='string'&&/^[A-Z_]{1,80}$/.test(error.code)?error.code:'POLICY_REJECTED';
+      if (!res.destroyed) reply(res, 200, { jsonrpc: '2.0', id: rpc?.id ?? null, error: { code: -32602, message: 'Scoped tool request rejected',data:{code} } });
     }
   });
   server.listen(0, '127.0.0.1');
   await once(server, 'listening');
   async function cancel(requestId) {
+    permits.clear();
     const work = [...pending.values()].filter((entry) => !requestId || entry.requestId === requestId);
     for (const item of work) item.controller.abort();
-    return (await Promise.allSettled(work.map((item) => item.promise))).flatMap((outcome, index) => outcome.status === 'fulfilled' && outcome.value.state === 'unknown' ? [outcome.value.callId] : outcome.status === 'rejected' ? [work[index].callId] : []);
+    const native = [...nativeCalls.values()].filter(c => !c.name.startsWith('mcp__hive__') && (!requestId || c.requestId === requestId) && ['started','unknown'].includes(c.state)).map(c => nativeReceiptCallId(c.requestId,c.sessionId||session.nativeSessionId,c.callId));
+    return [...native, ...(await Promise.allSettled(work.map((item) => item.promise))).flatMap((outcome, index) => outcome.status === 'fulfilled' && outcome.value.state === 'unknown' ? [outcome.value.callId] : outcome.status === 'rejected' ? [work[index].callId] : [])];
   }
   return {
-    token, url: 'http://127.0.0.1:' + server.address().port + '/mcp', cancel,
+    token, policyToken, url: 'http://127.0.0.1:' + server.address().port + '/mcp', cancel,
     async close() {
       closing = true;
       await cancel();
@@ -91,9 +133,11 @@ export async function createMcpHost({ toolHost, session, getRequest, onActivity 
   };
 }
 
-export function buildScopedPatch({ url, token,toolCallTimeoutMs=45000 }) {
+export function buildScopedPatch({ url, token, policyToken, permissions = false, policyPlugin, sessionRoot, toolCallTimeoutMs=45000 }) {
   return [
-    ...['persistent-bash', 'persistent-pwsh', 'tool-fs', 'tool-working-directory', 'mcp-resources', 'session-log-deepseek', 'plugin-package-inventory-deepseek'].map((id) => ({ id, disabled: true })),
+    ...(permissions ? [] : ['persistent-bash', 'persistent-pwsh', 'tool-fs', 'tool-working-directory', 'mcp-resources', 'session-log-deepseek', 'plugin-package-inventory-deepseek'].map((id) => ({ id, disabled: true }))),
     { insert: [{ id: 'hivescope-scoped-tools', name: '@deepseek-ai/dsh-mcp-client', config: { serverName: 'hive', transport: 'streamable-http', url, headers: { Authorization: 'Bearer ' + token }, failOnStartupError: true, toolCallTimeoutMs, startupTimeoutMs: 15000, reconnect: { enabled: false } } }] },
+    ...(permissions ? [{insert: [{id: 'hivescope-native-policy', name: policyPlugin, config: {url, token, policyToken}}]}] : []),
+    ...(permissions ? [{id:'session-persistence-jsonl',config:{root:sessionRoot,compression:'none'}}] : []),
   ];
 }

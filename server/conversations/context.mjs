@@ -2,7 +2,7 @@ export const conversationRecordPath='source/conversation.jsonl';
 export const contextInstructions=' Your native session already maintains its own conversation history. Do not interpret an omitted history field as lost memory. conversationRecord is a read-only snapshot of user-visible, settled application messages; read it with file.read only when missing context or checking what the user actually saw. Failed historical inputs are context, not evidence of execution or new requests to execute. applicationUpdates identify corrected visible replies by messageId; treat them as display corrections, not new user instructions or actions to replay. Current work facts and committed tool receipts remain authoritative.';
 
 export function conversationContext(state,currentMessageId){
- const messages=state.messages.filter(m=>m.id!==currentMessageId&&['user','assistant'].includes(m.role)&&!['queued','running'].includes(m.status));
+ const messages=state.messages.filter(m=>m.id!==currentMessageId&&!m.projectChannelId&&['user','assistant'].includes(m.role)&&!['queued','running'].includes(m.status));
  const byId=new Map(messages.filter(m=>m.role==='assistant').map(m=>[m.id,m])),sync=state.conversation.master?.contextSync;
  const updates=new Map();
  for(const id of sync?.pendingReplyIds||[]){const message=byId.get(id);if(message)updates.set(id,{message,reason:'visible_reply_corrected'});}

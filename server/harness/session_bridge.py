@@ -4,9 +4,10 @@ import os
 import sys
 import threading
 import time
+from uuid import uuid4
 from importlib.metadata import version
 
-from deepseek_harness import DeepSeekHarness
+from deepseek_harness import DeepSeekHarness, ApprovalRequestParams, ApprovalRequestResult, UserQuestionAnswer
 from pydantic import BaseModel, ConfigDict
 
 
@@ -31,6 +32,13 @@ class SessionBridge:
         self.logical_input_id = None
         self.recovery_lock = threading.Lock()
         self.native_proc = None
+        self.profile = 'sdk-minimal'
+        self.approval_thread = None
+        self.approval_lock = threading.Lock()
+        self.call_ready = threading.Condition(self.approval_lock)
+        self.approvals = {}
+        self.tool_calls = {}
+        self.questions = {}
 
     def record_recovery(self, state, confirmed=False):
         if not self.recovery_file:
@@ -47,10 +55,15 @@ class SessionBridge:
 
     def close_owned(self):
         self.cancelled = True
+        self.withdraw_approvals()
+        self.withdraw_questions()
         if self.harness:
+            self.native_proc = self.native_proc or getattr(self.harness.client, '_proc', None)
             self.harness.close()
         if self.worker:
             self.worker.join(timeout=2)
+        if self.approval_thread:
+            self.approval_thread.join(timeout=2)
         native = self.native_proc
         stopped = bool(native is not None and native.poll() is not None and (not self.worker or not self.worker.is_alive()))
         if self.input_state == 'issued':
@@ -73,26 +86,69 @@ class SessionBridge:
                 if self.harness is not None:
                     raise ValueError('Session already open')
                 self.recovery_file = p.get('recoveryFile')
-                self.harness = self.factory(**p.get('options', {}))
+                options = dict(p.get('options', {}))
+                if options.get('approval_requests'):
+                    options['on_user_question'] = self.ask_user_question
+                self.harness = self.factory(**options)
+                self.profile = p.get('options', {}).get('profile', 'sdk-minimal')
                 self.native_proc = getattr(self.harness.client, '_proc', None)
                 self.native_id = p['nativeSessionId']
                 self.session = (self.harness.resume_session if op == 'resume' else self.harness.start_session)(p['nativeSessionId'])
                 native_proc = getattr(self.harness.client, '_proc', None)
                 self.native_proc = native_proc
                 self.record_recovery('running')
-                self.send(request_id, 'response', {'nativeSessionId': self.session.id if hasattr(self.session, 'id') else p['nativeSessionId'], 'sdkVersion': version('deepseek-harness-sdk'), 'runtimeVersion': version('deepseek-harness-runtime-bin'), 'profile': 'sdk-minimal', 'nativePid': getattr(native_proc, 'pid', None)})
+                if p.get('options', {}).get('approval_requests'):
+                    self.approval_thread = threading.Thread(target=self.read_approvals, daemon=True)
+                    self.approval_thread.start()
+                self.send(request_id, 'response', {'nativeSessionId': self.session.id if hasattr(self.session, 'id') else p['nativeSessionId'], 'sdkVersion': version('deepseek-harness-sdk'), 'runtimeVersion': version('deepseek-harness-runtime-bin'), 'profile': self.profile, 'nativePid': getattr(native_proc, 'pid', None)})
+            elif op == 'permissions':
+                if self.session is None or (self.worker and self.worker.is_alive()):
+                    raise ValueError('Cannot change permissions while an input is running')
+                preset = p.get('preset')
+                if not isinstance(preset, str) or not preset or len(preset) > 80 or any(not (c.isalnum() or c in '-_') for c in preset) or preset == 'custom' or self.profile != 'sdk':
+                    raise ValueError('Unsupported official permission preset')
+                if p.get('workingDirectory') is not None:
+                    self.session.set_working_directory(p['workingDirectory'])
+                result = self.session.run('/permission ' + preset)
+                if result.finish_reason not in (None, 'completed') or result.final_response != 'preset ' + preset:
+                    raise ValueError('Official permission command did not confirm the requested preset')
+                events = [{'kind': e['type'], 'seq': e.get('seq'), 'data': e.get('data', {})} for e in result.events if e.get('type') in ('permission/preset', 'sandbox/mode', 'approval/policy')]
+                self.send(request_id, 'response', {'preset': preset, 'verified': True, 'events': events, 'workingDirectory': self.session.get_working_directory()})
+            elif op == 'approval':
+                outcome = ApprovalRequestResult.model_validate({'outcome': p.get('outcome')}).outcome
+                with self.approval_lock:
+                    pending = self.approvals.get(p.get('approvalId'))
+                    if not pending or pending['requestId'] != p.get('requestId') or self.cancelled:
+                        raise ValueError('Approval is no longer pending for this input')
+                    del self.approvals[p['approvalId']]
+                    self.harness.client.respond(pending['wireId'], {'outcome': outcome})
+                self.send(request_id, 'response', {'approvalId': p['approvalId'], 'outcome': outcome, 'delivered': True})
+            elif op == 'question':
+                answer = {'cancelled': True} if p.get('cancelled') is True else UserQuestionAnswer.model_validate({'answers': p.get('answers')}).model_dump(exclude_none=True)
+                with self.approval_lock:
+                    pending = self.questions.get(p.get('questionId'))
+                    if not pending or pending['requestId'] != p.get('requestId') or self.cancelled or pending['answer'] is not None:
+                        raise ValueError('Question is no longer pending')
+                    if 'answers' in answer and (len(answer['answers']) != len(pending['ids']) or {a['id'] for a in answer['answers']} != set(pending['ids'])):
+                        raise ValueError('Every original question must be answered exactly once')
+                    pending['answer'] = answer
+                    pending['ready'].set()
+                self.send(request_id, 'response', {'questionId': p['questionId'], 'outcome': 'cancelled' if answer.get('cancelled') else 'answered', 'delivered': True})
             elif op == 'input':
                 if self.session is None or (self.worker and self.worker.is_alive()):
                     raise ValueError('Session missing or busy')
                 self.cancelled = False
                 self.input_state = 'issued'
                 self.logical_input_id = p.get('requestId', request_id)
+                self.tool_calls = {}
                 self.record_recovery('running')
                 self.worker = threading.Thread(target=self.run, args=(request_id, p['input'], p.get('requestId', request_id)), daemon=True)
                 self.worker.start()
             elif op == 'cancel':
                 running = bool(self.worker and self.worker.is_alive())
                 self.cancelled = True
+                self.withdraw_approvals()
+                self.withdraw_questions()
                 state = 'already_idle'
                 if running:
                     # This installed protocol exposes shutdown, not session/interrupt.
@@ -111,16 +167,91 @@ class SessionBridge:
             kind = data.get('kind') if isinstance(data, dict) else None
             codes = {'session_not_found': 'SESSION_MISSING', 'session_corrupt': 'SESSION_CORRUPT'}
             code = codes.get(kind, 'NATIVE_ERROR') if packet.get('payload', {}).get('op') == 'resume' else 'NATIVE_ERROR'
-            self.send(request_id, 'error', {'code': code, 'nativePid': getattr(self.native_proc, 'pid', None), 'message': 'Native session operation failed; no replacement session was created'})
+            self.send(request_id, 'error', {'code': code, 'nativePid': getattr(self.native_proc, 'pid', None), 'errorType': type(error).__name__, 'nativeKind': kind, 'message': 'Native session operation failed; no replacement session was created'})
+
+    def withdraw_approvals(self):
+        with self.approval_lock:
+            pending = list(self.approvals.items())
+            self.approvals.clear()
+        for approval_id, item in pending:
+            try:
+                self.harness.client.respond(item['wireId'], {'outcome': 'cancelled'})
+            except Exception:
+                pass
+            self.send(approval_id, 'approval_closed', {'approvalId': approval_id, 'requestId': item['requestId'], 'outcome': 'cancelled'})
+
+    def withdraw_questions(self):
+        with self.approval_lock:
+            questions = list(self.questions.items())
+            self.questions.clear()
+        for question_id, item in questions:
+            item['answer'] = {'cancelled': True}
+            item['ready'].set()
+            self.send(question_id, 'question_closed', {'questionId': question_id, 'outcome': 'cancelled'})
+
+    def ask_user_question(self, request, cancelled):
+        question_id = 'question-' + uuid4().hex
+        with self.approval_lock:
+            if self.cancelled or not self.logical_input_id:
+                return {'cancelled': True}
+            item = {'ready': threading.Event(), 'answer': None, 'requestId': self.logical_input_id, 'ids': [q['id'] for q in request.questions]}
+            self.questions[question_id] = item
+        self.send(question_id, 'question_request', {'questionId': question_id, 'requestId': item['requestId'], 'rootSessionId': self.native_id, 'sessionId': request.session_id, 'questions': request.questions})
+        try:
+            while not item['ready'].wait(0.1):
+                if cancelled.is_set() or self.cancelled:
+                    self.send(question_id, 'question_closed', {'questionId': question_id, 'outcome': 'cancelled'})
+                    return {'cancelled': True}
+            return item['answer'] or {'cancelled': True}
+        finally:
+            with self.approval_lock:
+                self.questions.pop(question_id, None)
+
+    def read_approvals(self):
+        try:
+            while True:
+                incoming = self.harness.client.next_request()
+                if incoming.method != 'approval/request':
+                    self.harness.client.respond_error(incoming.id, code=-32601, message='SDK client request is not connected to this bridge')
+                    continue
+                params = ApprovalRequestParams.model_validate(incoming.payload)
+                with self.approval_lock:
+                    if self.cancelled or not self.logical_input_id or not self.worker or not self.worker.is_alive():
+                        self.harness.client.respond(incoming.id, {'outcome': 'cancelled'})
+                        continue
+                    approval_id = 'approval-' + uuid4().hex
+                    self.approvals[approval_id] = {'wireId': incoming.id, 'requestId': self.logical_input_id}
+                    # Wire requests and notification callbacks use different SDK
+                    # reader threads. Join by callId before presenting arguments.
+                    if params.callId:
+                        self.call_ready.wait_for(lambda: (params.sessionId, params.callId) in self.tool_calls or self.cancelled, timeout=2)
+                    call = self.tool_calls.get((params.sessionId, params.callId), {})
+                    payload = {**params.model_dump(exclude_none=True), 'approvalId': approval_id, 'requestId': self.logical_input_id, 'rootSessionId': self.native_id, **({'arguments': call['arguments']} if 'arguments' in call else {})}
+                self.send(approval_id, 'approval_request', payload)
+        except Exception:
+            self.withdraw_approvals()
 
     def notification(self, wire_id, logical_id, item):
         payload = item.payload
-        if payload.get('sessionId') != self.native_id:
-            return
         event = payload.get('event', {})
         native_type = event.get('type') if item.method == 'session.event' else item.method
         if not isinstance(native_type, str):
             return
+        if native_type == 'tool/call':
+            details = event.get('data', {})
+            call = details.get('call', details.get('toolCall', details))
+            if isinstance(call, dict):
+                call_id = call.get('callId', call.get('id'))
+                arguments = call.get('arguments', call.get('input'))
+                if isinstance(arguments, str):
+                    try:
+                        arguments = json.loads(arguments)
+                    except ValueError:
+                        arguments = None
+                if isinstance(call_id, str) and arguments is not None:
+                    with self.approval_lock:
+                        self.tool_calls[(payload.get('sessionId'), call_id)] = {'arguments': arguments}
+                        self.call_ready.notify_all()
         data = {'nativeType': native_type}
         if isinstance(event.get('seq'), int):
             data['nativeSeq'] = event['seq']
@@ -144,6 +275,9 @@ class SessionBridge:
             self.input_state = 'interrupted' if self.cancelled else 'failed'
             self.record_recovery('running')
             self.send(request_id, 'error', {'code': 'INTERRUPTED' if self.cancelled else 'NATIVE_ERROR', 'message': 'Native turn interrupted' if self.cancelled else 'Native turn failed'})
+        finally:
+            self.withdraw_approvals()
+            self.withdraw_questions()
 
 
 def main():

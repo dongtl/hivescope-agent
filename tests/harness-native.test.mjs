@@ -40,6 +40,7 @@ test('installed_native_profile_runs_scoped_tools_and_restores_its_history', { ti
     await adapter.resume(session);
     for await (const event of adapter.sendInput({ session, requestId: 'r3', input: 'restoration-check' })) activities.push(event);
     assert.equal(requests.length, 6);
+    assert.ok(requests.every(request=>request.max_tokens===16384),"Configured native output budget reaches the provider");
     assert.ok(requests.every((request) => request.tools.length > 0 && request.tools.every((tool) => tool.name.startsWith('mcp__hive__'))), JSON.stringify([...new Set(requests.flatMap((request) => request.tools.map((tool) => tool.name)))]));
     const restored = JSON.stringify(requests.at(-1).messages);
     assert.ok(restored.includes('native-private-marker-first'));

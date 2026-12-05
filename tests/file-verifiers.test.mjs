@@ -10,7 +10,7 @@ import {VerifierRegistry} from '../server/verifiers/registry.mjs';
 import {startFixture} from './helpers/core-runtime.mjs';
 import {checkWorkspace} from '../server/verifiers/workspace-tests.mjs';
 import {ArtifactStore} from '../server/artifacts/store.mjs';
-import {buildScopedPatch} from '../server/harness/mcp.mjs';
+import {buildScopedPatch,scopedToolDefinitions} from '../server/harness/mcp.mjs';
 import {scopedPolicyDigest} from '../server/harness/capability.mjs';
 import {createHash} from 'node:crypto';
 
@@ -37,7 +37,7 @@ test('workspace preparation streams more than the previous 100MiB ceiling while 
  const file=join(f.dataDir,'large.bin'),handle=await open(file,'wx');await handle.truncate(101*1024**2);await handle.close();const result=await checkWorkspace({baselines:[{path:'original.test.cjs',digest:test.digest,blobPath:blobs.path(test.digest)}],tests:['original.test.cjs'],candidate:{files:[{path:'large.bin',filePath:file}]},scratchRoot:join(f.dataDir,'checks'),blobs});assert.equal(result.passed,true,JSON.stringify(result));
 });
 test('runtime IO deadline changes only transport timing and preserves the cached permission template digest',()=>{
- const args={url:'activation-bound',token:'activation-bound'},before=buildScopedPatch(args),runtime=buildScopedPatch({...args,toolCallTimeoutMs:650000});assert.equal(runtime.at(-1).insert[0].config.toolCallTimeoutMs,650000);runtime.at(-1).insert[0].config.toolCallTimeoutMs=45000;assert.deepEqual(runtime,before);assert.equal(createHash('sha256').update(JSON.stringify(before)).digest('hex'),scopedPolicyDigest());
+ const args={url:'activation-bound',token:'activation-bound'},before=buildScopedPatch(args),runtime=buildScopedPatch({...args,toolCallTimeoutMs:650000});assert.equal(runtime.at(-1).insert[0].config.toolCallTimeoutMs,650000);runtime.at(-1).insert[0].config.toolCallTimeoutMs=45000;assert.deepEqual(runtime,before);assert.equal(createHash('sha256').update(JSON.stringify({patch:before,toolDefinitions:scopedToolDefinitions()})).digest('hex'),scopedPolicyDigest());
 });
 test('CSV verifier bounds empty header columns and raw escaped header bytes before allocation',async()=>{
  for(const source of ['name,'+','.repeat(70000)+'amount\n','"'+'""'.repeat(600000)+'",amount\n']){

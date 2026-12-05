@@ -2,7 +2,8 @@ import {optionalLocale} from '../i18n.mjs';
 import { EventEmitter } from 'node:events';
 import { digest, fail, required, stream } from './contracts.mjs';
 import { newId, authenticate, organize, descendant } from './organization.mjs';
-import { grant, assertRefs, defaultTools, sameRef } from './scopes.mjs';
+import { grant, assertRefs, defaultTools, sameRef, validateRefs } from './scopes.mjs';
+import { initializeDiscussion, retryDiscussion } from './discussion.mjs';
 import { assertCurrentFence } from './fence.mjs';
 import { dependencyReady, effectiveInputs, inputLineageReady } from './scheduler.mjs';
 import { requestControl, reviseExecution, humanAnswer } from './control.mjs';
@@ -48,7 +49,8 @@ export class Runtime extends EventEmitter {
   leaseTask({ executionId, taskId, agentId, now = this.clock(), leaseMs = 240000 }) {
     return this.update(executionId, { kind: 'task.leased', payload: { taskId, agentId, now } }, (s, emit) => {
       const task = s.tasks.find(t => t.id === taskId), agent = s.agents.find(a => a.id === agentId);
-      if (!task || !['ready', 'waiting_dependencies', 'queued'].includes(task.status) || (task.status === 'queued' && task.queuedAgentId !== agentId) || task.held || (s.execution.status !== 'running' && !(task.purpose === 'team_chat' && ['paused', 'completed', 'cancelled'].includes(s.execution.status))) || !dependencyReady(task, s.tasks)) fail('TASK_NOT_READY');
+      if (!task || !['ready', 'waiting_dependencies', 'queued'].includes(task.status) || (task.status === 'queued' && task.queuedAgentId !== agentId) || task.held || (s.execution.status !== 'running' && !(['team_chat','project_coordination'].includes(task.purpose) && ['paused', 'completed', 'cancelled'].includes(s.execution.status))) || !dependencyReady(task, s.tasks)) fail('TASK_NOT_READY');
+      if(task.contextRevoked)fail('CONTEXT_REVOKED');if(this.projects){this.projects.assertActive(this.projects.projectFor('execution',executionId));this.projects.materials.assertExecution(s,task);}
       if (!agent || !['idle', 'queued'].includes(agent.status) || agent.scopeId !== task.scopeId || task.capabilities.some(c => !agent.capabilities.includes(c))) fail('SCOPE_DENIED');
       const inputs = effectiveInputs(s, task);
       const producers = inputs.filter(r => r.kind === 'artifact').map(ref => s.artifactVersions.find(v => v.artifactId === ref.id && v.artifactVersion === ref.version && v.digest === ref.digest)?.taskId).filter(id => id && id !== task.id);
@@ -63,6 +65,7 @@ export class Runtime extends EventEmitter {
       if ((task.collaborationDigest || null) !== collaborationDigest) { task.collaborationDigest = collaborationDigest; task.taskVersion++; task.inputDigest = digest({ goal: task.goal, inputs: task.inputs, acceptance: task.acceptance, collaborationDigest }); }
       task.pendingCollaborationUpdate = false;
       assertRefs(s.scopes.find(scope => scope.id === task.scopeId), task.inputs);
+      this.projects?.materials.assertExecution(s);
       if (s.toolReceipts.some(r => r.requestId === task.attemptId && ['started', 'unknown'].includes(r.state))) fail('RECONCILE_REQUIRED');
       task.ownerId = agentId; task.attemptId = newId('attempt'); task.leaseId = newId('lease'); task.leaseExpiresAt = now + leaseMs;
       task.status = 'running'; task.startedAt = now; task.queueMs = Math.max(0, now - (task.queuedAt ?? now));
@@ -77,16 +80,19 @@ export class Runtime extends EventEmitter {
     const t = snapshot.tasks.find(x => x.id === fence.taskId);
     assertCurrentFence(t ? { ...fence, taskVersion: t.taskVersion, inputDigest: t.inputDigest, attemptId: t.attemptId, ownerId: t.ownerId, leaseId: t.leaseId } : null, fence, t?.leaseExpiresAt, now);
     if (t.held || t.status !== 'running') fail('STALE_COMMIT');
+    if(t.contextRevoked)fail('CONTEXT_REVOKED');if(this.projects)this.projects.assertActive(this.projects.projectFor('execution',snapshot.execution.id));
+    this.projects?.materials.assertExecution(snapshot,t);
+    this.projects?.contexts.assertTask(snapshot.execution.id,t.id);this.projects?.requests.assertTask(snapshot,t);
     return t;
   }
   contextFor(actor, executionId) {
     const s = this.read(executionId), agent = authenticate(s, actor);
     if (!agent) return structuredClone(s);
     const scope = s.scopes.find(x => x.id === agent.scopeId);
-    const { inputs, ...publicExecution } = s.execution;
+    const { inputs, projectInputGrants, ...publicExecution } = s.execution;
     const tasks = s.tasks.filter(t => t.id === agent.taskId || t.parentTaskId === agent.taskId);
     const summarize = ({ id, title, teamId, status, artifactRefs }) => ({ id, title: title.slice(0, 200), teamId, status, artifactRefs: artifactRefs?.slice(0, 4), artifactCount: artifactRefs?.length || 0 });
-    return { execution: publicExecution, team: s.teams.find(x => x.id === agent.teamId), agent, materials: scope.readRefs.slice(0, 40), materialCount: scope.readRefs.length, tasks: tasks.slice(0, 100).map(summarize), taskCount: tasks.length, workSummary: s.tasks.filter(t => descendant(s.teams, t.teamId, agent.teamId)).slice(0, 200).map(summarize), messages: s.messages.filter(m => m.teamId === agent.teamId || m.channel === 'all').slice(-24), requests: s.requests.filter(r => [r.fromTeamId, r.toTeamId].includes(agent.teamId)).slice(-20), teams: s.teams.slice(0, 200).map(({ id, name, parentId, status, scopeId }) => ({ id, name: name.slice(0, 200), parentId, status, scopeId })), teamCount: s.teams.length };
+    return { execution: publicExecution, team: s.teams.find(x => x.id === agent.teamId), agent, materials: scope.readRefs.slice(0, 40), materialCount: scope.readRefs.length, tasks: tasks.slice(0, 100).map(summarize), taskCount: tasks.length, workSummary: s.tasks.filter(t => descendant(s.teams, t.teamId, agent.teamId)).slice(0, 200).map(summarize), messages: (this.projects?this.projects.contexts.filterExecutionMessages(s):s.messages).filter(m => m.teamId === agent.teamId || m.channel === 'all').slice(-24), requests: s.requests.filter(r => [r.fromTeamId, r.toTeamId].includes(agent.teamId)).slice(-20), teams: s.teams.slice(0, 200).map(({ id, name, parentId, status, scopeId }) => ({ id, name: name.slice(0, 200), parentId, status, scopeId })), teamCount: s.teams.length };
   }
   update(executionId, { commandId = newId('command'), actor = system, kind, payload = {}, requestDigest = digest({ actor, kind, payload }) }, mutate) {
     this.workspace?.assertVisible('execution',executionId);
@@ -115,13 +121,16 @@ export class Runtime extends EventEmitter {
     if (kind === 'human.answer') return humanAnswer(this, { commandId, actor, payload: p });
     const event = (s, k, data) => ({ streamId: s, kind: k, actor, data, timestamp: this.clock() });
     const commit = (expected, events, changes, result) => this.repository.commit({ scopeId: actor.scopeId, commandId, requestDigest, expected, events, changes, result });
+    if(kind==='discussion.retry')return this.update(p.executionId,{commandId,actor,requestDigest,kind,payload:p},(s,emit)=>retryDiscussion(s,p,actor,emit));
     if (kind === 'conversation.create') {
       if (actor.kind === 'agent') fail('SCOPE_DENIED');
       const id = newId('conversation'), s = stream('conversation', id), scopeId = newId('scope');
-      const conversation = { id, scopeId, title: p.title || '新对话', executionIds: [], createdAt: this.clock(), updatedAt: this.clock() };
+      const projectId=this.projects?.assertActive(p.projectId??'project_personal').id;
+      const conversation = { id, scopeId, title: p.title || '新对话', ...(projectId?{projectId}:{}), executionIds: [], createdAt: this.clock(), updatedAt: this.clock() };
       return commit({ [s]: 0 }, [event(s, 'conversation.created', conversation)], [change(s, 'conversation', conversation), change(s, 'scope', grant({ id: scopeId, conversationId: id, toolIds: [] }))], { conversationId: id });
     }
-    if (['message.append', 'execution.start'].includes(kind)) {
+    if (['message.append', 'execution.start','discussion.start'].includes(kind)) {
+      if(this.projects)this.projects.assertActive(this.projects.projectFor('conversation',p.conversationId));
       if (actor.kind === 'agent') fail('SCOPE_DENIED');
       const c = this.repository.loadConversation(p.conversationId);
       if (!c) fail('CONVERSATION_NOT_FOUND');
@@ -133,16 +142,27 @@ export class Runtime extends EventEmitter {
       }
       if (['capacity', 'initialMembers', 'maxMembers', 'agentCount'].some(k => k in p)) fail('INVALID_COMMAND', 'Organization size is managed by the runtime');
       required(p.goal, 'goal');
+      if(kind==='discussion.start')p={...p,acceptance:{kind:'discussion'}};
       if (!p.acceptance || typeof p.acceptance !== 'object') fail('INVALID_COMMAND', 'acceptance');
-      assertRefs(this.repository.entity(s, 'scope', c.conversation.scopeId), p.inputs);
+      const parentScope=this.repository.entity(s,'scope',c.conversation.scopeId),projectInputGrants=[];
+      validateRefs(p.inputs);
+      if(this.local)for(const ref of p.inputs)if(!this.local.readable(ref.id))fail('LOCAL_CONNECTION_REVOKED');
+      if(this.projects)for(const ref of p.inputs.filter(ref=>!parentScope.readRefs.some(r=>sameRef(r,ref)))){
+        const material=this.projects.materials.resolve(this.projects.projectFor('conversation',p.conversationId),ref);
+        projectInputGrants.push({ref,materialId:material.id,grantVersion:material.grantVersion});
+      }
+      assertRefs({...parentScope,readRefs:[...parentScope.readRefs,...projectInputGrants.map(g=>g.ref)]},p.inputs);
       const id = newId('execution'), es = stream('execution', id), teamId = newId('team'), agentId = newId('agent'), scopeId = newId('scope'), taskId = newId('task');
       const execution = { id, conversationId: p.conversationId, triggerMessageId: p.triggerMessageId || null, goal: p.goal, inputs: p.inputs, acceptance: p.acceptance, ...(optionalLocale(p.locale)?{locale:p.locale}:{}), status: 'running', createdAt: this.clock(), updatedAt: this.clock(), policyVersion: 'ready-v1' };
       const scope = grant({ id: scopeId, conversationId: p.conversationId, executionId: id, teamId, parentScopeId: c.conversation.scopeId, readRefs: p.inputs, writeRootRef: newId('workspace') });
+      if(projectInputGrants.length)execution.projectInputGrants=projectInputGrants;
       const team = { id: teamId, name: p.locale==='en'?'Coordination team':'协调组', parentId: null, leadId: agentId, scopeId, status: 'active', createdAt: this.clock() };
       const agent = { id: agentId, name: p.locale==='en'?'Queen':'蜂后', role: 'queen', teamId, scopeId, activationId: newId('activation'), status: 'idle', capabilities: defaultTools, createdAt: this.clock() };
       const task = { id: taskId, title: p.locale==='en'?'Analyze objective and organize work':'分析目标与组织工作', goal: p.goal, teamId, scopeId, dependencyIds: [], inputs: p.inputs, acceptance: p.acceptance, capabilities: ['hive.delegate', 'hive.request'], writeHints: [], taskVersion: 1, inputDigest: digest({ goal: p.goal, inputs: p.inputs, acceptance: p.acceptance }), status: 'ready', preferredAgentId: agentId, ownerId: null, attemptId: null, leaseId: null, leaseExpiresAt: null, createdAt: this.clock() };
+      const organization=kind==='discussion.start'?initializeDiscussion({execution,team,agent,task,scope,participants:p.participants,channelId:p.channelId,originChannelMessageId:p.originChannelMessageId,resolveTeam:id=>this.projects.teams.get(this.projects.projectFor('conversation',p.conversationId),id),now:this.clock()}):{teams:[team],agents:[agent],tasks:[task],scopes:[scope],messages:[]};
       c.conversation.executionIds.push(id);
-      return commit({ [s]: c.headSeq, [es]: 0 }, [event(s, 'execution.linked', { executionId: id }), event(es, 'execution.started', { execution, team, agent, task })], [change(s, 'conversation', c.conversation, c.conversation.version + 1), ...[['execution', execution], ['team', team], ['agent', agent], ['scope', scope], ['task', task]].map(([k, v]) => change(es, k, v))], { executionId: id });
+      const entities=[['execution',execution],...Object.entries({teams:'team',agents:'agent',tasks:'task',scopes:'scope',messages:'message'}).flatMap(([key,kind])=>organization[key].map(value=>[kind,value]))];
+      return commit({ [s]: c.headSeq, [es]: 0 }, [event(s, 'execution.linked', { executionId: id }), event(es, 'execution.started', { execution, team, agent, task })], [change(s, 'conversation', c.conversation, c.conversation.version + 1), ...entities.map(([k, v]) => change(es, k, v))], { executionId: id });
     }
     return this.update(p.executionId, { commandId, actor, kind, payload: p, requestDigest }, (s, emit) => organize(s, actor, kind, p, emit, this.clock()));
   }
@@ -155,6 +175,7 @@ export class Runtime extends EventEmitter {
     };
     return { 'hive.delegate': (args, context) => invoke(args.kind === 'team' ? 'team.create' : 'task.delegate', args, context), 'hive.request': (args, context) => {
       const kind = args.commandKind || 'collaboration.request';
+      if(kind.startsWith('project.'))return this.projects?.requests.native(resolveActor(context),args,context.callId)??fail('SCOPE_DENIED');
       if (!['collaboration.request', 'collaboration.respond', 'scope.share', 'team.message'].includes(kind)) fail('SCOPE_DENIED', 'Peer tools cannot invoke control-plane commands');
       return invoke(kind, args, context);
     } };

@@ -19,6 +19,7 @@ This is the real interface with generated test data. The screenshot does not pro
 Start a conversation, discuss an idea, add sources, or request a concrete deliverable. The model decides whether to organize work and how to delegate. Chat does not require creating a run or predicting an agent count.
 
 - **Versioned collaboration:** private team histories, explicitly shared material versions, and attempt/input/ownership/lease checks. Revised inputs invalidate affected downstream work; stale results cannot publish.
+- **Persistent project workspace:** optional named projects, multiple chats and reusable logical teams. Discuss before execution, message an idle team, share exact source versions, and confirm or revise project decisions. Running counts reflect actual model sessions.
 - **Checkable delivery:** freeze candidate files before independent verification or human acceptance. Pin original tests. Retain both inputs when resolving conflicting changes.
 - **Real local work:** select files or connect projects. Main-assistant and team attempts use independent copies. Commands, reviewed writeback and automatic writeback after acceptance have separate permissions.
 - **Human intervention:** continue chatting, answer a team, pause selected work, revise requirements and reconcile uncertain effects. A requested stop and a confirmed stop are separate facts.
@@ -70,7 +71,7 @@ Optional configuration: `HIVE_PORT`, `HIVE_DATA_DIR`, `HIVE_HARNESS_PYTHON`, `HI
 
 1. **Chat first.** Discussion and uploading alone create no execution. Explicitly ask for a deliverable when ready.
 2. **Provide sources.** Upload/select local files or connect a project. Text/code/CSV support authorized chunked reads; PDFs support outlines, physical pages and continuation. Image-only pages report `needs_ocr`; OCR is not integrated.
-3. **Inspect actual work.** Eight views cover the live scene, team chat, tasks, members, collaboration requests, sources/outputs, diagnostics and replay. Work history opens the same views.
+3. **Open collaboration at any time.** Teams, sources and pending questions are available before any task. Each work retains all eight inspectors: the live scene, team chat, tasks, members, collaboration requests, sources/outputs, diagnostics and replay. Inspecting another chat's work does not change the send target.
 4. **Steer a selected scope.** Viewing work and targeting a new message are separate choices. Multiple active works require a clear control target. Pause, revision and human answers retain receipts.
 5. **Review local changes.** Inspect additions/modifications/deletions per copy. Apply main drafts after review and team outputs after acceptance. Writeback rechecks original versions and preserves backups/conflicts.
 6. **Manage records.** Rename conversations, move conversations/work to Trash, and restore them. Sources/logs remain. Running and inflight operations must settle before deletion.
@@ -95,7 +96,7 @@ npx playwright install chromium
 npm run test:ui
 ```
 
-Deterministic tests/browser fixtures are separate from explicitly invoked live-model checks. Historical experiments retain failed attempts and their request consumption. See the [bilingual documentation index](docs/README.md), [core experiments](docs/en/core-validation.md), [workbench validation](docs/en/v2-validation.md) and [local workspace guide](docs/en/local-workspaces.md).
+Deterministic tests/browser fixtures are separate from explicitly invoked live-model checks. Historical experiments retain failed attempts and their request consumption. See the [project workspace guide](docs/en/project-workspace.md), [project validation](docs/en/project-workspace-validation.md), [bilingual documentation index](docs/README.md), [core experiments](docs/en/core-validation.md), [workbench validation](docs/en/v2-validation.md) and [local workspace guide](docs/en/local-workspaces.md).
 
 - Single machine, SQLite single writer; no distributed scheduling/high availability.
 - One integrated harness; multi-provider support, built-in web search and OCR remain unfinished.

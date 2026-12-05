@@ -3,6 +3,7 @@ import { newId } from './organization.mjs';
 import { planDispatch } from './scheduler.mjs';
 import { coordinationNeeded, createCoordinationWork, blockingRequests, settleCoordination } from './collaboration.mjs';
 import { chatNeeded, createChatWork, settleChat } from './team-chat.mjs';
+import { discussionNeedsAdvance, advanceDiscussion, settleDiscussion } from './discussion.mjs';
 
 /** Admission and domain state are separate from one worker's native session. */
 export function attachExecutor(runtime, { adapter, models, toolGate, processGate, clock = Date.now, pollMs = 100, turnTimeoutMs = 180000, prepareActivation = async () => {}, buildInput } = {}) {
@@ -23,6 +24,7 @@ export function attachExecutor(runtime, { adapter, models, toolGate, processGate
         s.agents.push(agent); s.execution.lastOrganizationAt = clock(); emit('agent.created', agent);
       }
       if (agent.status !== 'idle') fail('AGENT_BUSY');
+      if(agent.contextRevoked){agent.activationId=newId('activation');agent.sessionRef=null;agent.contextRevoked=false;}
       task.status = 'queued'; task.queuedAgentId = agent.id; task.queuedAt = clock();
       task.reason = null;
       agent.status = 'queued'; agent.taskId = task.id;
@@ -35,7 +37,7 @@ export function attachExecutor(runtime, { adapter, models, toolGate, processGate
     const taskId = assignment.taskId, key = keyOf(executionId, taskId);
     try {
       processPermit = await processGate.acquire(key, { signal: item.controller.signal, runId: executionId });
-      modelPermit = await models.acquire(key, { signal: item.controller.signal, runId: executionId, priority: 'background' });
+      if(!adapter.managesModelRequests)modelPermit = await models.acquire(key, { signal: item.controller.signal, runId: executionId, priority: 'background' });
       fence = runtime.leaseTask({ executionId, taskId, agentId: assignment.agentId, now: clock(), leaseMs: turnTimeoutMs + 60000 }); item.fence = fence;
       let s = runtime.read(executionId), agent = s.agents.find(a => a.id === assignment.agentId), task = s.tasks.find(t => t.id === taskId);
       await prepareActivation({ executionId, agent, task, fence, signal: item.controller.signal });
@@ -45,7 +47,7 @@ export function attachExecutor(runtime, { adapter, models, toolGate, processGate
       const actor = { kind: 'agent', id: agent.id, scopeId: agent.scopeId, activationId: agent.activationId };
       const context = runtime.contextFor(actor, executionId);
       const input = buildInput ? await buildInput({ executionId, agent, task, fence, context }) : JSON.stringify({ instruction: 'Execute the granted task using structured hive tools. Delegate independent work, do not wait in a model turn for children. Only hive.submitCandidate can publish deliverables. File writes use candidate/. Material reads use source/.', task, context });
-      const signal = AbortSignal.any([item.controller.signal, AbortSignal.timeout(turnTimeoutMs)]);
+      const signal = adapter.supportsApprovals?item.controller.signal:AbortSignal.any([item.controller.signal, AbortSignal.timeout(turnTimeoutMs)]);
       for await (const event of adapter.sendInput({ session, requestId: fence.attemptId, input, signal })) {
         if (event.kind === 'message.completed') finalText = String(event.data?.text || '').slice(0, 16000);
         update(executionId, 'worker.activity', (s, emit) => {
@@ -86,7 +88,9 @@ export function attachExecutor(runtime, { adapter, models, toolGate, processGate
             if (failure) { task.status = item.controller.signal.aborted ? 'paused' : 'blocked'; task.reason = failure.code || failure.message; }
             else if (requests.length) { const question = requests.find(r => ['blocked', 'escalated'].includes(r.status)); task.status = question ? 'waiting_human' : 'waiting_collaboration'; task.humanRequestId = question?.id; task.reason = question?.question || 'waiting for a versioned collaboration response'; }
             else if (task.purpose === 'team_chat') settleChat(s, task, finalText, emit, clock());
+            else if(task.purpose==='project_coordination')runtime.projects.requests.settle(s,task,emit);
             else if (task.purpose === 'coordination') settleCoordination(s, task, emit, clock());
+            else if (['discussion','discussion_summary'].includes(task.purpose))settleDiscussion(s,task,finalText,emit,clock());
             else if (task.pendingCollaborationUpdate) { task.status = 'ready'; task.reason = 'consume the committed collaboration response in a new attempt'; }
             else if (item.domainYield === 'input_refresh') { task.inputRefreshes = task.lastRefreshDigest === task.inputDigest ? (task.inputRefreshes || 0) + 1 : 1; task.lastRefreshDigest = task.inputDigest; task.status = task.inputRefreshes >= 3 ? 'blocked' : 'ready'; task.reason = task.status === 'blocked' ? 'unchanged inputs failed refresh three times; a corrected input or explicit intervention is required' : 'refresh the explicitly required input versions'; }
             else if (children.length) {
@@ -107,11 +111,15 @@ export function attachExecutor(runtime, { adapter, models, toolGate, processGate
   }
   function tick() {
     if (closing || runtime.closing || runtime.unaccountedNative?.size) return;
+    void runtime.projects?.channels.pump();
+    void runtime.projects?.requests.pump();
     const processes = processGate.counts();
     if (processes.active + processes.queued >= processes.limit) return;
     for (const execution of runtime.repository.list('execution')) {
       if (!['running','paused','completed','cancelled'].includes(execution.status)) continue;
+      if(runtime.projects&&runtime.projects.raw(runtime.projects.projectFor('execution',execution.id))?.status!=='active')continue;
       const snapshot = runtime.read(execution.id);
+      if(discussionNeedsAdvance(snapshot))update(execution.id,'discussion.advanced',(s,emit)=>advanceDiscussion(s,emit));
       if (execution.status === 'running' && coordinationNeeded(snapshot).length) update(execution.id, 'collaboration.scheduled', (s, emit) => createCoordinationWork(s, emit, clock()));
       if (chatNeeded(snapshot).length) update(execution.id, 'team.chat_scheduled', (s, emit) => createChatWork(s, emit, clock()));
       const decisions = planDispatch(runtime.read(execution.id), observations(), clock());

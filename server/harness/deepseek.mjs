@@ -2,13 +2,20 @@ import { spawn } from 'node:child_process';
 import { mkdir, writeFile, readFile, rename } from 'node:fs/promises';
 import { resolve, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { randomUUID } from 'node:crypto';
+import { randomUUID, createHash } from 'node:crypto';
 import { harnessPython } from '../harness.mjs';
 import { decodeEnvelope, sanitizeActivity } from './protocol.mjs';
 import { createMcpHost, buildScopedPatch } from './mcp.mjs';
 import { InputJournal } from './input-journal.mjs';
+import { hiveApprovalRequired } from './native-policy.mjs';
+import {createRequestProxy} from './request-proxy.mjs';
 
 const fail = (code, message) => Object.assign(new Error(message), { code });
+export function nativeMaxTokens(config={},env=process.env){
+  const raw=config.maxTokens??env.HIVE_MODEL_MAX_TOKENS??16384,value=Number(raw);
+  if(!/^\d+$/.test(String(raw))||!Number.isSafeInteger(value)||value<1)throw fail('INVALID_OUTPUT_BUDGET','HIVE_MODEL_MAX_TOKENS must be a positive safe integer accepted by the configured provider');
+  return value;
+}
 const identityKeys = ['adapter', 'agentId', 'activationId', 'scopeId', 'nativeSessionId', 'homeRef'];
 const versionKeys = ['sdkVersion', 'runtimeVersion', 'profile'];
 function checkId(id, limit = 90) { if (typeof id !== 'string' || !id || id.length > limit || !/^[A-Za-z0-9_-]+$/.test(id)) throw fail('INVALID_SESSION_ID', 'Invalid session identity'); }
@@ -28,8 +35,12 @@ function queue() {
 const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
 
 /** Native sessions are private activation resources, not mutable caller-owned references. */
-export function createDeepSeekAdapter({ config = {}, dataRoot, toolHost }, { spawnProcess = spawn } = {}) {
+export function createDeepSeekAdapter({ config = {}, dataRoot, toolHost, permissionHost,modelHost }, { spawnProcess = spawn } = {}) {
   const root = resolve(dataRoot), slots = new Map();
+  const profile = config.permissions ? 'sdk' : 'sdk-minimal';
+  const canonical = value => value && typeof value === 'object' ? Array.isArray(value) ? value.map(canonical) : Object.fromEntries(Object.keys(value).sort().map(k=>[k,canonical(value[k])])) : value;
+  const argumentDigest = value => createHash('sha256').update(JSON.stringify(canonical(value)) ?? 'undefined').digest('hex');
+  const nativeCallKey=(sessionId,callId)=>JSON.stringify([sessionId,callId]);
   const keyOf = (id) => process.platform === 'win32' ? id.toLowerCase() : id;
   const folderOf = (ref) => join(root, ref.activationId);
   function validate(ref) {
@@ -39,7 +50,14 @@ export function createDeepSeekAdapter({ config = {}, dataRoot, toolHost }, { spa
   }
   async function storedRef(ref) {
     const saved = await readFile(join(folderOf(ref), 'session-ref.json'), 'utf8').then(JSON.parse).catch((error) => { if (error.code === 'ENOENT') return null; if (error instanceof SyntaxError) throw fail('SESSION_CORRUPT', 'Persisted session reference is unreadable'); throw error; });
-    if (saved) assertReference(saved, ref);
+    if (saved) {
+      const upgraded = config.permissions && saved.profile === 'sdk' && ref.profile === 'sdk-minimal';
+      if (upgraded) {
+        const receipt = await readFile(join(folderOf(ref), 'profile-upgrade.json'), 'utf8').then(JSON.parse).catch(()=>null);
+        if (receipt?.nativeSessionId !== ref.nativeSessionId || receipt.from !== 'sdk-minimal' || receipt.to !== 'sdk') throw fail('SESSION_COMPATIBILITY_CHANGED', 'Missing explicit profile migration receipt');
+        assertReference({...saved,profile:'sdk-minimal'}, ref);
+      } else assertReference(saved, ref);
+    }
     return saved;
   }
   function remove(entry) { if (slots.get(entry.slot.key) === entry.slot && entry.phase === 'closed') slots.delete(entry.slot.key); }
@@ -63,6 +81,85 @@ export function createDeepSeekAdapter({ config = {}, dataRoot, toolHost }, { spa
     return { state, evidence, nativeSessionId: ref.nativeSessionId, inputState: receipt?.state || marker?.inputState || null, pendingEffects: receipt?.pendingEffects || [] };
   }
   function settlePending(entry, error) { for (const item of entry.pending.values()) { clearTimeout(item.timer); item.reject(error); } entry.pending.clear(); }
+  async function contextFor(entry) {
+    const context = await permissionHost?.context?.({...(entry.session||entry.identity),...(entry.current?{requestId:entry.current.requestId}:{})}) || {preset: entry.permission?.preset || 'workspace-write', revision: 0};
+    if (typeof context.preset!=='string' || entry.catalog&&!entry.catalog.options.some(o=>o.value===context.preset) || !Number.isSafeInteger(context.revision)) throw fail('PERMISSION_CONTEXT_INVALID', 'The native permission context is unavailable');
+    return context;
+  }
+  function approvalWait(entry, delta) {
+    entry.approvalWaiters = Math.max(0, (entry.approvalWaiters || 0) + delta);
+    for (const op of entry.pending.values()) if (op.payload.op === 'input') {
+      if (delta > 0 && !op.paused) { op.remaining = Math.max(1, op.remaining - (Date.now()-op.startedAt)); clearTimeout(op.timer); op.paused = true; }
+      else if (!entry.approvalWaiters && op.paused) { op.paused = false; op.startTimer(); }
+    }
+  }
+  async function nativePolicy(entry, call) {
+    if (call.op === 'catalog') {
+      const catalog = call.catalog;
+      if (!Array.isArray(catalog?.options) || !catalog.options.length || catalog.options.length > 100 || catalog.options.some(o=>typeof o.value !== 'string'||!/^[a-z0-9_-]{1,80}$/i.test(o.value)||o.value==='custom')) throw fail('INVALID_PERMISSION_CATALOG','The runtime permission catalog is malformed');
+      entry.catalog = structuredClone(catalog);
+      await permissionHost?.catalog?.(entry.session || entry.identity,entry.catalog);
+      return;
+    }
+    const current = entry.current;
+    if (!current || call.requestId !== current.requestId) throw fail('SCOPE_DENIED', 'Native call does not own this input');
+    if (call.op === 'start' || call.op === 'check') {
+      const context = await contextFor(entry);
+      if (current.cancelled || context.revision !== current.permissionContext.revision || context.preset !== current.permissionContext.preset) throw fail('PERMISSION_CHANGED', 'Permission changed before native dispatch');
+      const decision = await permissionHost?.authorize?.({...context, ...entry.identity, requestId:current.requestId}, call) || {kind:'allow'};
+      const latest=await contextFor(entry);if(current!==entry.current||current.cancelled||latest.revision!==current.permissionContext.revision||latest.preset!==current.permissionContext.preset)throw fail('PERMISSION_CHANGED','Permission changed during native authorization');
+      const callKey=nativeCallKey(call.sessionId||entry.identity.nativeSessionId,call.callId);
+      if (call.op === 'check') {current.nativeCalls.set(callKey,{name:call.name,args:call.args});return {...decision,preset:context.preset,writableRoots:context.nativeWritableRoots||[]};}
+      if (decision.kind === 'deny') throw fail('SCOPE_DENIED',decision.reason || 'The native call is outside this task authority');
+      if (decision.kind === 'ask' || hiveApprovalRequired(call.name, context.preset)) {
+        const grant = current.approvalGrants.get(callKey);
+        if (!grant || grant.digest !== argumentDigest(call.args)) throw fail('APPROVAL_REQUIRED', 'This tool input has no matching one-operation approval');
+        current.approvalGrants.delete(callKey);
+      }
+    }
+    await permissionHost?.nativeEffect?.({...current.permissionContext,...entry.identity,requestId:current.requestId}, call);
+  }
+  async function nativeApproval(entry, packet) {
+    const p = {...packet.payload}, current = entry.current, controller = new AbortController();let context;
+    if (!current || p.requestId !== current.requestId || p.rootSessionId !== entry.identity.nativeSessionId || typeof p.approvalId !== 'string' || typeof p.toolName !== 'string' || typeof p.sessionId !== 'string') return;
+    current.approvals.set(p.approvalId, controller); approvalWait(entry, 1);
+    try {
+      const checked=current.nativeCalls.get(nativeCallKey(p.sessionId,p.callId));
+      if(checked){if(checked.name!==p.toolName||'arguments'in p&&argumentDigest(p.arguments)!==argumentDigest(checked.args))throw fail('APPROVAL_CALL_MISMATCH','Approval details differ from the immutable tool input');p.arguments=checked.args;}
+      if(p.callId&&!('arguments'in p))throw fail('APPROVAL_DETAILS_UNAVAILABLE','No verified original arguments are available for this approval');
+      context = await contextFor(entry);
+      if (context.revision !== current.permissionContext.revision || current.cancelled) throw fail('PERMISSION_CHANGED', 'Approval is stale');
+      const decision = await permissionHost?.request?.({...context,...entry.identity,requestId:current.requestId}, p, {signal:controller.signal}) || {outcome:'rejected'};
+      const latest=await contextFor(entry);
+      const outcome = !current.cancelled && !controller.signal.aborted && latest.revision===current.permissionContext.revision && ['allowed-once','rejected','cancelled'].includes(decision.outcome) ? decision.outcome : 'cancelled';
+      if (outcome === 'allowed-once' && p.callId) current.approvalGrants.set(nativeCallKey(p.sessionId,p.callId), {digest:argumentDigest(p.arguments)});
+      const receipt = await entry.rpc({op:'approval',approvalId:p.approvalId,requestId:p.requestId,outcome});
+      if(receipt.approvalId!==p.approvalId||receipt.outcome!==outcome||receipt.delivered!==true)throw fail('APPROVAL_DELIVERY_UNKNOWN','The native decision receipt does not match this request');
+      await permissionHost?.delivered?.(context, p.approvalId, receipt);
+    } catch {
+      current.approvalGrants.delete(nativeCallKey(p.sessionId,p.callId));
+      if(context)await Promise.resolve().then(()=>permissionHost?.delivered?.(context,p.approvalId,{delivered:false})).catch(()=>{});
+      await entry.rpc({op:'approval',approvalId:p.approvalId,requestId:p.requestId,outcome:'cancelled'},5000).catch(()=>{});
+    } finally {
+      current.approvals.delete(p.approvalId); approvalWait(entry, -1);
+    }
+  }
+  async function nativeQuestion(entry,packet){
+    const p=packet.payload,current=entry.current,controller=new AbortController();let context;
+    if(!current||p.requestId!==current.requestId||p.rootSessionId!==entry.identity.nativeSessionId||typeof p.questionId!=='string'||!Array.isArray(p.questions))return;
+    current.approvals.set(p.questionId,controller);approvalWait(entry,1);
+    try{
+      context=await contextFor(entry);
+      if(context.revision!==current.permissionContext.revision||current.cancelled)throw fail('PERMISSION_CHANGED','Question is stale');
+      let answer=await permissionHost?.question?.({...context,...entry.identity,requestId:current.requestId},p,{signal:controller.signal})||{cancelled:true};
+      const latest=await contextFor(entry);
+      if(current.cancelled||controller.signal.aborted||latest.revision!==current.permissionContext.revision||answer.outcome==='cancelled')answer={cancelled:true};
+      const receipt=await entry.rpc({op:'question',questionId:p.questionId,requestId:p.requestId,...answer});
+      if(receipt.questionId!==p.questionId||receipt.delivered!==true)throw fail('QUESTION_DELIVERY_UNKNOWN','The native answer receipt does not match this request');
+      await permissionHost?.delivered?.(context,p.questionId,receipt);
+    }catch{if(context)await Promise.resolve().then(()=>permissionHost?.delivered?.(context,p.questionId,{delivered:false})).catch(()=>{});await entry.rpc({op:'question',questionId:p.questionId,requestId:p.requestId,cancelled:true},5000).catch(()=>{});}
+    finally{current.approvals.delete(p.questionId);approvalWait(entry,-1);}
+  }
   async function processExited(entry, ms = 3000) {
     if (entry.exitedFlag) return true;
     let timer;
@@ -93,7 +190,9 @@ export function createDeepSeekAdapter({ config = {}, dataRoot, toolHost }, { spa
       if (!await processExited(entry)) { entry.proc.kill(); await processExited(entry); unexpected = true; }
     }
     await entry.mcp.close();
+    await entry.modelProxy?.close();
     const confirmed = entry.exitedFlag && await nativeStopped(entry);
+    if(confirmed&&entry.lastPermissionContext)await permissionHost?.stopped?.({...entry.lastPermissionContext,...entry.identity});
     await lifecycle(entry, confirmed ? 'stopped' : 'unknown', confirmed);
     entry.phase = confirmed ? 'closed' : 'quarantined';
     remove(entry);
@@ -132,6 +231,10 @@ export function createDeepSeekAdapter({ config = {}, dataRoot, toolHost }, { spa
         let newline;
         while ((newline = partial.indexOf('\n')) >= 0) {
           const packet = decodeEnvelope(partial.slice(0, newline)); partial = partial.slice(newline + 1);
+          if (packet.type === 'approval_request') { void nativeApproval(entry, packet); continue; }
+          if (packet.type === 'question_request') { void nativeQuestion(entry,packet); continue; }
+          if (packet.type === 'approval_closed') { entry.current?.approvals?.get(packet.payload.approvalId)?.abort(); continue; }
+          if (packet.type === 'question_closed') { entry.current?.approvals?.get(packet.payload.questionId)?.abort(); continue; }
           if (packet.type === 'activity') {
             const activity = sanitizeActivity(packet.payload);
             if (activity && activity.sessionId === entry.identity.nativeSessionId) emit(entry, activity.kind, activity.data, activity.requestId);
@@ -139,7 +242,7 @@ export function createDeepSeekAdapter({ config = {}, dataRoot, toolHost }, { spa
           }
           const operation = entry.pending.get(packet.id); if (!operation) continue;
           entry.pending.delete(packet.id); clearTimeout(operation.timer);
-          if (packet.type === 'error') { if (Number.isSafeInteger(packet.payload.nativePid) && packet.payload.nativePid > 0) entry.nativePid = packet.payload.nativePid; const error = fail(packet.payload.code ?? 'NATIVE_ERROR', packet.payload.message ?? 'Native operation failed'); if (typeof packet.payload.finishReason === 'string' && /^[a-z_]{1,64}$/i.test(packet.payload.finishReason)) error.finishReason = packet.payload.finishReason; operation.reject(error); }
+          if (packet.type === 'error') { if (Number.isSafeInteger(packet.payload.nativePid) && packet.payload.nativePid > 0) entry.nativePid = packet.payload.nativePid; const error = fail(packet.payload.code ?? 'NATIVE_ERROR', packet.payload.message ?? 'Native operation failed'); for(const key of ['finishReason','errorType','nativeKind'])if(typeof packet.payload[key] === 'string' && /^[a-z][a-z0-9_.:\/-]{0,63}$/i.test(packet.payload[key]))error[key]=packet.payload[key]; operation.reject(error); }
           else if (packet.type === 'response') operation.resolve(packet.payload);
           else throw Error('Unexpected native packet');
         }
@@ -150,8 +253,8 @@ export function createDeepSeekAdapter({ config = {}, dataRoot, toolHost }, { spa
       if (entry.transportBroken || entry.exitedFlag) return reject(fail('BRIDGE_CLOSED', 'Native bridge is unavailable'));
       const id = randomUUID(), packet = JSON.stringify({ v: 1, id, type: 'request', payload }) + '\n';
       if (Buffer.byteLength(packet) > 1048576) return reject(fail('PACKET_TOO_LARGE', 'Native input exceeds the bridge limit'));
-      const timer = setTimeout(() => { entry.pending.delete(id); reject(fail('NATIVE_TIMEOUT', 'Native operation timed out; its effects require reconciliation')); }, timeout);
-      entry.pending.set(id, { resolve, reject, timer }); proc.stdin.write(packet);
+      const operation = {resolve,reject,payload,remaining:timeout,startedAt:Date.now(),paused:false,timer:null,startTimer(){this.startedAt=Date.now();this.timer=setTimeout(()=>{entry.pending.delete(id);reject(fail('NATIVE_TIMEOUT','Native operation timed out; its effects require reconciliation'));},this.remaining);}};
+      operation.startTimer(); entry.pending.set(id, operation); proc.stdin.write(packet);
     });
   }
   async function initialize(slot, supplied, mode) {
@@ -164,17 +267,20 @@ export function createDeepSeekAdapter({ config = {}, dataRoot, toolHost }, { spa
     const entry = { slot, identity: slot.identity, session: null, phase: 'opening', seq: 0, pending: new Map(), current: null, journal: new InputJournal(join(folder, 'input-receipts.json')) };
     slot.entry = entry;
     try {
-      entry.mcp = await createMcpHost({ toolHost, session: entry.identity, getRequest: () => entry.phase === 'running' ? entry.current : null, onActivity: (event) => emit(entry, event.kind, event.data, event.requestId) });
-      const patch = join(folder, 'scoped.patch.json'); await writeFile(patch, JSON.stringify(buildScopedPatch({...entry.mcp,toolCallTimeoutMs:(config.fileIOTimeoutMs??600000)+50000})), 'utf8');
-      const options = { cwd: join(folder, 'workspace'), dsh_home: join(folder, 'native'), profile: 'sdk-minimal', patches: [patch], provider: 'deepseek-official', model: config.model ?? process.env.HIVE_MODEL ?? 'deepseek-v4-flash', max_tokens: config.maxTokens ?? 4096, initialize_timeout_seconds: 25, shutdown_timeout_seconds: 15, ...(config.baseUrl ? { base_url: config.baseUrl } : {}), ...(config.apiKey ? { api_key: config.apiKey } : {}), ...(process.platform === 'win32' ? { runtime_cwd: 'C:/' } : {}) };
-      wire(entry, spawnProcess(config.python ?? harnessPython(), ['-B', fileURLToPath(new URL('./session_bridge.py', import.meta.url))], { cwd: folder, windowsHide: true, env: { ...process.env, PYTHONUTF8: '1' }, stdio: ['pipe', 'pipe', 'pipe'] }));
+      entry.mcp = await createMcpHost({ toolHost, session: entry.identity, getRequest: () => ['running','closing'].includes(entry.phase) ? entry.current : null, onActivity: (event) => emit(entry, event.kind, event.data, event.requestId), ...(config.permissions?{nativePolicy:call=>nativePolicy(entry,call)}:{}) });
+      if(config.permissions)entry.modelProxy=await createRequestProxy({upstreamBaseURL:config.baseUrl||process.env.DEEPSEEK_BASE_URL||'https://api.deepseek.com/anthropic',apiKey:config.apiKey||process.env.DEEPSEEK_API_KEY,getRequest:()=>entry.phase==='running'?entry.current:null,acquire:modelHost?.acquire,onStart:e=>emit(entry,'model.started',{callId:e.id},e.requestId),onFinish:e=>emit(entry,'model.finished',{callId:e.id,outcome:String(e.status),durationMs:e.durationMs},e.requestId)});
+      const patch = join(folder, 'scoped.patch.json'); await writeFile(patch, JSON.stringify(buildScopedPatch({...entry.mcp,permissions:config.permissions,policyPlugin:fileURLToPath(new URL('./native-policy.mjs',import.meta.url)),sessionRoot:join(folder,'native','sessions'),toolCallTimeoutMs:(config.fileIOTimeoutMs??600000)+50000})), 'utf8');
+      const options = { cwd: join(folder, 'workspace'), dsh_home: join(folder, 'native'), profile, ...(config.permissions?{approval_requests:true}:{}), patches: [patch], provider: 'deepseek-official', model: config.model ?? process.env.HIVE_MODEL ?? 'deepseek-v4-flash', max_tokens: nativeMaxTokens(config), initialize_timeout_seconds: 25, shutdown_timeout_seconds: 15, ...(entry.modelProxy?{base_url:entry.modelProxy.url,api_key:entry.modelProxy.token}:{...(config.baseUrl?{base_url:config.baseUrl}:{}),...(config.apiKey?{api_key:config.apiKey}:{})}), ...(process.platform === 'win32' ? { runtime_cwd: 'C:/' } : {}) };
+      wire(entry, spawnProcess(config.python ?? harnessPython(), ['-B', fileURLToPath(new URL('./session_bridge.py', import.meta.url))], { cwd: folder, windowsHide: true, env: { ...process.env, PYTHONUTF8: '1',...(entry.modelProxy?{DEEPSEEK_API_KEY:entry.modelProxy.token,DEEPSEEK_BASE_URL:entry.modelProxy.url}:{}) }, stdio: ['pipe', 'pipe', 'pipe'] }));
       await lifecycle(entry, 'opening');
       const opened = await entry.rpc({ op: mode, nativeSessionId: entry.identity.nativeSessionId, options, recoveryFile: join(folder, 'bridge-recovery.json') });
       if (Number.isSafeInteger(opened.nativePid) && opened.nativePid > 0) entry.nativePid = opened.nativePid;
       await lifecycle(entry, 'running');
       if (opened.nativeSessionId !== entry.identity.nativeSessionId) throw fail('SESSION_ID_MISMATCH', 'Native handshake returned a different session');
-      if (opened.profile !== 'sdk-minimal' || typeof opened.sdkVersion !== 'string' || !opened.sdkVersion || opened.sdkVersion !== opened.runtimeVersion || saved && versionKeys.some((key) => saved[key] !== opened[key])) throw fail('SESSION_COMPATIBILITY_CHANGED', 'Native restore does not match its saved SDK, runtime or profile');
+      const upgrading = config.permissions && saved?.profile === 'sdk-minimal' && opened.profile === 'sdk';
+      if (opened.profile !== profile || typeof opened.sdkVersion !== 'string' || !opened.sdkVersion || opened.sdkVersion !== opened.runtimeVersion || saved && versionKeys.some((key) => saved[key] !== opened[key] && !(key === 'profile' && upgrading))) throw fail('SESSION_COMPATIBILITY_CHANGED', 'Native restore does not match its saved SDK, runtime or profile');
       entry.session = Object.freeze({ ...entry.identity, ...Object.fromEntries(versionKeys.map((key) => [key, opened[key]])) });
+      if (upgrading) await writeFile(join(folder,'profile-upgrade.json'),JSON.stringify({from:'sdk-minimal',to:'sdk',nativeSessionId:entry.identity.nativeSessionId,at:Date.now()}),'utf8');
       const temp = join(folder, 'session-ref.' + randomUUID() + '.tmp');
       await writeFile(temp, JSON.stringify(entry.session, null, 2), 'utf8'); await rename(temp, join(folder, 'session-ref.json'));
       entry.phase = 'idle'; return entry;
@@ -183,7 +289,7 @@ export function createDeepSeekAdapter({ config = {}, dataRoot, toolHost }, { spa
       try {
         if (entry.disposal) result = await entry.disposal;
         else if (entry.proc) { entry.phase = 'closing'; entry.disposal = cleanup(entry); result = await entry.disposal; }
-        else if (entry.mcp) await entry.mcp.close();
+        else if (entry.mcp) {await entry.mcp.close();await entry.modelProxy?.close();}
       } catch { result = { confirmed: false, effects: ['cleanup-unconfirmed'] }; entry.phase = 'quarantined'; }
       if (result && !result.confirmed) Object.assign(error, { startupCode: error.code, code: 'RECONCILE_REQUIRED', nativeStopConfirmed: false, requiresReconciliation: true, pendingEffects: result.effects });
       throw error;
@@ -225,6 +331,18 @@ export function createDeepSeekAdapter({ config = {}, dataRoot, toolHost }, { spa
     return control.promise;
   }
   const adapter = {
+    supportsApprovals: Boolean(config.permissions),
+    managesModelRequests:Boolean(config.permissions&&modelHost?.acquire),
+    async configurePermissions({session,preset,workingDirectory}) {
+      if (!config.permissions) throw fail('PERMISSIONS_NOT_CONNECTED','Native permissions require the official SDK profile');
+      const entry = await connect(session,'resume');
+      if (!entry.catalog?.options.some(o=>o.value===preset)) throw fail('INVALID_PERMISSION','The selected preset is not advertised by the native runtime');
+      if (entry.phase !== 'idle' || entry.current) throw fail('SESSION_BUSY','Stop the current input before changing native permissions');
+      const receipt = await entry.rpc({op:'permissions',preset,...(workingDirectory?{workingDirectory}:{} )});
+      if (receipt.verified !== true || receipt.preset !== preset) throw fail('PERMISSION_NOT_CONFIRMED','The official runtime did not confirm this preset');
+      entry.permission = receipt;
+      return {...receipt,catalog:structuredClone(entry.catalog),nativeSessionId:entry.identity.nativeSessionId,profile};
+    },
     async inspectSession(session, { requestId } = {}) {
       validate(session); await storedRef(session);
       const slot = slots.get(keyOf(session.activationId));
@@ -242,16 +360,24 @@ export function createDeepSeekAdapter({ config = {}, dataRoot, toolHost }, { spa
       if (entry.phase === 'closing' || entry.control) throw fail('SESSION_CLOSING', 'Previous input is still closing');
       if (entry.phase !== 'idle' || entry.current) throw fail('SESSION_BUSY', 'Activation already owns an input');
       if (signal?.aborted) throw fail('INTERRUPTED', 'Input was cancelled before admission');
+      const permissionContext = config.permissions ? await contextFor(entry) : null;
+      if(permissionContext)entry.lastPermissionContext=permissionContext;
+      if (permissionContext) {
+        const receipt = await adapter.configurePermissions({session:entry.session,preset:permissionContext.preset,workingDirectory:permissionContext.workingDirectory});
+        await permissionHost?.applied?.({...permissionContext,...entry.identity},receipt);
+        signal?.throwIfAborted();
+      }
       entry.journal.claim(requestId, input);
-      const current = { requestId, queue: queue(), cancelled: false, done: false };
+      const current = { requestId, queue: queue(), cancelled: false, done: false, permissionContext,signal, approvals:new Map(),approvalGrants:new Map(),nativeCalls:new Map() };
       entry.current = current; entry.phase = 'running';
       const abort = () => { void cancelEntry(entry, requestId).catch(() => {}); };
       signal?.addEventListener('abort', abort, { once: true });
-      emit(entry, 'model.started', {});
+      if(!entry.modelProxy)emit(entry, 'model.started', {});
       void entry.rpc({ op: 'input', input, requestId }, config.turnTimeoutMs ?? (config.fileIOTimeoutMs??600000)+120000).then(async (result) => {
+        await entry.modelProxy?.whenIdle(requestId);
         if (current.cancelled) throw fail('INTERRUPTED', 'Input was interrupted');
         entry.journal.finish(requestId, 'completed'); current.done = true;
-        emit(entry, 'model.finished', {}); emit(entry, 'message.completed', { text: result.text }); current.queue.finish();
+        if(!entry.modelProxy)emit(entry, 'model.finished', {}); emit(entry, 'message.completed', { text: result.text }); current.queue.finish();
       }).catch(async (error) => {
         try {
           if (entry.disposal) await entry.disposal;
@@ -262,6 +388,7 @@ export function createDeepSeekAdapter({ config = {}, dataRoot, toolHost }, { spa
       });
       try { for await (const event of current.queue) yield event; }
       finally {
+        for (const controller of current.approvals.values()) controller.abort();
         signal?.removeEventListener('abort', abort);
         if (!current.done && !entry.control && !entry.disposal) await cancelEntry(entry, requestId);
         if (entry.control) await entry.control.promise;
