@@ -18,7 +18,7 @@ export function initializeDiscussion({execution,team,agent,task,scope,participan
   const singleChannel=Boolean(channelId)&&participants.length===1;
   scope.toolIds=[...(singleChannel?discussionReadTools:discussionCoordinatorTools)];agent.capabilities=[...scope.toolIds];
   Object.assign(task,{purpose:singleChannel?'discussion':'discussion_summary',acceptance:{kind:'conversation'},capabilities:[...scope.toolIds],discussionQuestionId:question.id});
-  if(singleChannel){team.name=participants[0].name;team.projectTeamId=participants[0].projectTeamId;team.description=participants[0].role||'';agent.name=team.name;agent.role='lead';task.goal=execution.goal;return result;}
+  if(singleChannel){team.name=participants[0].name;team.projectTeamId=participants[0].projectTeamId;team.description=participants[0].role||'';agent.name=team.name;agent.role='lead';if(participants[0].projectMemberId){agent.projectMemberId=participants[0].projectMemberId;execution.discussion.projectMemberId=participants[0].projectMemberId;}task.goal=execution.goal;return result;}
   task.title=en?'Synthesize discussion':'汇总讨论';task.status='waiting_dependencies';task.preferredAgentId=agent.id;
   for(const p of participants){
     const teamId=id('team'),leadId=id('agent'),scopeId=id('scope'),taskId=id('task');
@@ -33,7 +33,7 @@ export function initializeDiscussion({execution,team,agent,task,scope,participan
 }
 export function guardDiscussion(snapshot,actor,kind,p){
   if(snapshot.execution.mode!=='discussion')return;
-  if(!['team.create','task.delegate','team.message','team.chat.retry'].includes(kind))fail('SCOPE_DENIED','Discussion cannot change business state or share permissions');
+  if(!['team.create','task.delegate','team.message','team.chat.retry','team.chat.cancel'].includes(kind))fail('SCOPE_DENIED','Discussion cannot change business state or share permissions');
   const current=actor.kind==='agent'&&snapshot.tasks.find(t=>t.ownerId===actor.id&&t.status==='running');
   if(['team.create','task.delegate'].includes(kind)&&actor.kind==='agent'&&current?.purpose!=='discussion_summary')fail('SCOPE_DENIED','Only the discussion coordinator may organize perspectives');
   if(kind==='task.delegate'){

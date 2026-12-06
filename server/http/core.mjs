@@ -93,10 +93,16 @@ export async function handleCoreRequest({ req, res, url, coordinator, streams })
         sendJson(res, 202, await runtime.command({ commandId: clientId, actor, kind: 'execution.revise', payload: service.prepareRevision(snapshot.execution.conversationId,executionId,payload) })); return true;
       }
       if(parts[3]==='messages'&&parts[4]&&parts[5]==='retry'&&req.method==='POST'){const input=await readJson(req);sendJson(res,202,await runtime.command({commandId:input.clientId,actor,kind:'team.chat.retry',payload:{executionId,messageId:parts[4]}}));return true;}
+      if(parts[3]==='messages'&&parts[4]&&parts[5]==='cancel'&&req.method==='POST'){
+        const input=await readJson(req),messageId=parts[4],source=snapshot.messages.find(m=>m.id===messageId&&m.sender.kind==='human');if(!source)fail('SCOPE_DENIED');
+        const tasks=snapshot.tasks.filter(t=>t.chatMessageId===messageId&&!['done','cancelled'].includes(t.status));
+        if(tasks.some(t=>['running','queued','quiescing','unknown'].includes(t.status))){await runtime.requestControl({executionId,commandId:input.clientId+'-stop',actor,action:'cancel',target:{kind:'tasks',ids:tasks.map(t=>t.id)}});await Promise.all([...(runtime.pendingControls||[])]);}
+        sendJson(res,202,await runtime.command({commandId:input.clientId,actor,kind:'team.chat.cancel',payload:{executionId,messageId}}));return true;
+      }
       if (parts[3] === 'messages' && parts.length===4 && req.method === 'POST') {
         const input = await readJson(req); if (!['all','team'].includes(input.channel)) fail('INVALID_COMMAND', '请选择发送范围');
         const teamId = input.channel === 'team' ? input.teamId : snapshot.teams.find(t => !t.parentId)?.id;
-        const receipt = await runtime.command({ commandId: input.clientId, actor, kind: 'team.message', payload: { executionId, teamId, text: input.text, channel: input.channel, ...(input.locale!==undefined?{locale:input.locale}:{}), replyRequested: true } }); sendJson(res, 201, receipt); return true;
+        const receipt = await runtime.command({ commandId: input.clientId, actor, kind: 'team.message', payload: { executionId, teamId, text: input.text, channel: input.channel, ...Object.fromEntries(['locale','replyTo','recipientIds','materialRefs'].filter(k=>input[k]!==undefined).map(k=>[k,input[k]])), replyRequested: true } }); sendJson(res, 201, receipt); return true;
       }
       if (parts[3] === 'answer' && req.method === 'POST') { const { clientId, ...payload } = await readJson(req); sendJson(res, 200, await runtime.command({ commandId: clientId, actor, kind: 'human.answer', payload: { ...payload, executionId } })); return true; }
       if (parts[3] === 'review' && req.method === 'POST') {

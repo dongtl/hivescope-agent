@@ -9,7 +9,7 @@ const report={passed:false,checks:[],errors:[]};let browser;
 try{
  const id=(await f.create()).conversation.id;await f.service.sendMessage(id,{clientId:'external-delete-source',text:'persisted original message'});await f.service.whenIdle(id);
  const old=f.app.swarm.create({mode:'local',count:1,capacity:2});f.app.swarm.control(old,'pause');
- browser=await chromium.launch({headless:true});const a=await browser.newPage({viewport:{width:1440,height:900},locale:'zh-CN'}),b=await browser.newPage({viewport:{width:1440,height:900},locale:'zh-CN'});for(const p of[a,b]){p.setDefaultTimeout(5000);p.on('pageerror',e=>report.errors.push(e.message));}
+ browser=await chromium.launch({headless:true,...(process.env.HIVE_BROWSER?{executablePath:process.env.HIVE_BROWSER}:{})});const a=await browser.newPage({viewport:{width:1440,height:900},locale:'zh-CN'}),b=await browser.newPage({viewport:{width:1440,height:900},locale:'zh-CN'});for(const p of[a,b]){p.setDefaultTimeout(5000);p.on('pageerror',e=>report.errors.push(e.message));}
  await a.goto(f.base+'/?conversation='+id);await a.getByLabel('给主助手发消息').fill('draft survives deletion in the other window');await b.goto(f.base+'/');
  const title=f.service.snapshot(id).conversation.title;if(!process.env.HIVE_RACE_INDEX_ONLY){await b.getByRole('button',{name:'管理对话 '+title,exact:true}).click();await b.getByRole('menuitem',{name:'删除对话',exact:true}).click();await b.getByRole('button',{name:'移到回收站',exact:true}).click();
  await a.getByText('这段对话已移到回收站',{exact:true}).waitFor();assert.equal(await a.locator('.hs-message').count(),0);assert.equal(await a.getByLabel('给主助手发消息').inputValue(),'draft survives deletion in the other window');assert.equal(await a.getByRole('button',{name:'发送消息',exact:true}).isDisabled(),true);

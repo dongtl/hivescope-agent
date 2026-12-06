@@ -3,8 +3,9 @@ import { randomUUID } from 'node:crypto';
 import { fail, required, digest } from './contracts.mjs';
 import { grant, assertRefs, shareRefs } from './scopes.mjs';
 import { wakeRequestSource } from './collaboration.mjs';
-import { retryChat } from './team-chat.mjs';
+import { retryChat,cancelChat } from './team-chat.mjs';
 import { guardDiscussion } from './discussion.mjs';
+import {validateProvisionalInputs} from './provisional.mjs';
 export const newId = prefix => `${prefix}_${randomUUID()}`;
 export function descendant(teams, childId, ancestorId) {
   const visited = new Set();
@@ -44,6 +45,7 @@ export function organize(snapshot, actor, kind, p, emit, now) {
   const agent = authenticate(snapshot, actor);
   const scopeOf = id => snapshot.scopes.find(s => s.id === id);
   if(kind==='team.chat.retry'){if(actor.kind!=='human')fail('SCOPE_DENIED');return retryChat(snapshot,p.messageId,emit);}
+  if(kind==='team.chat.cancel'){if(actor.kind!=='human')fail('SCOPE_DENIED');return cancelChat(snapshot,p.messageId,emit,now);}
   if (kind === 'team.create') {
     const id = p.teamId || newId('team');
     if (id === p.parentId) fail('DEPENDENCY_CYCLE');
@@ -69,9 +71,11 @@ export function organize(snapshot, actor, kind, p, emit, now) {
     if (!p.acceptance || typeof p.acceptance !== 'object' || !Object.keys(p.acceptance).length || !Array.isArray(p.dependencyIds) || !Array.isArray(p.capabilities) || !Array.isArray(p.writeHints)) fail('INVALID_COMMAND', 'Delegation requires an output contract and capabilities');
     assertRefs(agent ? scopeOf(agent.scopeId) : scope, p.inputs);
     assertRefs(scope, p.inputs);
+    validateProvisionalInputs(p.inputs,p.provisionalInputs);
     if (p.capabilities.some(c => !scope.toolIds.includes(c))) fail('SCOPE_DENIED', 'Capability exceeds team grant');
     const task = { id, title: p.title, goal: p.goal, teamId: team.id, scopeId: scope.id, dependencyIds: [...p.dependencyIds], inputs: structuredClone(p.inputs), acceptance: structuredClone(p.acceptance), capabilities: [...p.capabilities], writeHints: [...p.writeHints], taskVersion: 1, inputDigest: digest({ goal: p.goal, inputs: p.inputs, acceptance: p.acceptance }), status: p.dependencyIds.length ? 'waiting_dependencies' : 'ready', ownerId: null, attemptId: null, leaseId: null, leaseExpiresAt: null, delegatedBy: actor.id, parentTaskId: agent?.taskId || null, createdAt: now };
     snapshot.tasks.push(task); assertDag(snapshot.tasks);
+    if(p.provisionalInputs!==undefined){task.provisionalInputs=p.provisionalInputs.map(({kind,id,version,digest})=>({kind,id,version,digest}));task.inputDigest=digest({goal:task.goal,inputs:task.inputs,acceptance:task.acceptance,provisionalInputs:task.provisionalInputs});}
     if(snapshot.execution.mode==='discussion'){task.purpose='discussion';task.acceptance={kind:'conversation'};}
     const parentId = p.parentTaskId || agent?.taskId;
     if (parentId) {
@@ -88,7 +92,13 @@ export function organize(snapshot, actor, kind, p, emit, now) {
     const channel = p.channel || 'team';
     if (!['team', 'all'].includes(channel) || (channel === 'all' && snapshot.teams.find(t => t.id === p.teamId)?.parentId)) fail('SCOPE_DENIED');
     if (p.replyTo && !snapshot.messages.some(m => m.id === p.replyTo && (m.teamId === p.teamId || m.channel === 'all'))) fail('SCOPE_DENIED');
-    const message = { id: newId('message'), channel, teamId: p.teamId, sender: actor, text: p.text, ...(optionalLocale(p.locale)?{locale:p.locale}:{}), replyTo: p.replyTo || null, replyRequested: actor.kind === 'human' && p.replyRequested === true, createdAt: now };
+    if(p.recipientIds!==undefined&&(!Array.isArray(p.recipientIds)||p.recipientIds.length>1000||p.recipientIds.some(id=>typeof id!=='string')))fail('INVALID_COMMAND');
+    const recipientIds=[...new Set(p.recipientIds||[])];
+    if(recipientIds.some(id=>!snapshot.agents.some(a=>a.id===id&&a.teamId===p.teamId&&!['lost','retired','quarantined','unknown'].includes(a.status))))fail('SCOPE_DENIED','Recipient is outside this team or no longer available');
+    const refs=p.materialRefs||[],target=scopeOf(snapshot.teams.find(t=>t.id===p.teamId).scopeId);
+    if(actor.kind!=='human'){assertRefs(scopeOf(agent?.scopeId),refs);assertRefs(target,refs);}
+    const message = { id: newId('message'), channel, teamId: p.teamId, sender: actor, text: p.text, ...(optionalLocale(p.locale)?{locale:p.locale}:{}), replyTo: p.replyTo || null,...(p.recipientIds!==undefined?{recipientIds}:{}),...(p.materialRefs!==undefined?{materialRefs:structuredClone(refs)}:{}),replyRequested: actor.kind === 'human' && p.replyRequested === true, createdAt: now };
+    if(refs.length){for(const ref of refs)if(!target.readRefs.some(r=>r.kind===ref.kind&&r.id===ref.id&&r.version===ref.version&&r.digest===ref.digest))target.readRefs.push(structuredClone(ref));emit('team.message_materials_granted',{messageId:message.id,teamId:p.teamId,toScopeId:target.id,refs:structuredClone(refs)});}
     snapshot.messages.push(message); emit('team.message', message); return { messageId: message.id };
   }
   if (kind === 'collaboration.request') {

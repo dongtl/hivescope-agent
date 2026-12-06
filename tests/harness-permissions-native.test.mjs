@@ -22,6 +22,18 @@ async function collect(input){const events=[];for await(const e of input)events.
 const identity={agentId:'worker-1',activationId:'activation-1',scopeId:'scope-1'};
 const write=(name)=>['mcp__hive__file_write',{path:'candidate/'+name+'.txt',content:name,operationId:'write-'+name}];
 
+test('official_native_tool_activity_is_observable_without_exposing_arguments',{timeout:90000},async t=>{
+ let target;const marker='native-private-activity-body';
+ const f=await fixture(t,(_value,index)=>index===1?['write',{file_path:target,content:marker}]:null);target=join(f.root,'observed-native.txt');
+ const adapter=createDeepSeekAdapter({dataRoot:join(f.root,'sessions'),toolHost:f.host,config:{...f.config,permissions:true},permissionHost:{context:async()=>({conversationId:'chat-activity',preset:'danger-full-access',revision:0})}});f.owned.adapter=adapter;
+ const session=await adapter.openSession(identity);await adapter.configurePermissions({session,preset:'danger-full-access'});
+ const events=await collect(adapter.sendInput({session,requestId:'native-observed-turn',input:'Write the authorized fixture file'}));
+ assert.equal(await readFile(target,'utf8'),marker,'The official tool really performed its operation');
+ const starts=events.filter(e=>e.kind==='tool.started'&&e.data.tool==='write'),finishes=events.filter(e=>e.kind==='tool.finished'&&e.data.tool==='write');
+ assert.equal(starts.length,1);assert.equal(finishes.length,1);assert.equal(starts[0].data.callId,finishes[0].data.callId);
+ assert.ok(!JSON.stringify(events).includes(marker));assert.ok(!JSON.stringify(events).includes(target));
+});
+
 test('official_sdk_permissions_gate_real_mcp_effects_and_keep_native_tools',{timeout:90000},async t=>{
  const f=await fixture(t,[write('denied'),null,write('allowed'),null,write('full'),null]);
  let preset='read-only',release,received;

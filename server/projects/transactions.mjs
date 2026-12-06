@@ -4,9 +4,9 @@ export const executionCollections={teams:'team',agents:'agent',tasks:'task',requ
 export function stagedExecution(projects,tx,id){
  const state=projects.coordinator.core.snapshot(id),s=stream('execution',id);
  for(const c of tx.changes.filter(c=>c.streamId===s)){
-  if(c.kind==='execution'){if(c.body)state.execution=JSON.parse(JSON.stringify(c.body));continue;}
+  if(c.kind==='execution'){if(c.body)state.execution={...JSON.parse(JSON.stringify(c.body)),version:c.version};continue;}
   const key=Object.keys(executionCollections).find(k=>executionCollections[k]===c.kind);if(!key)continue;
-  const index=state[key].findIndex(v=>v.id===c.id);if(index>=0)state[key].splice(index,1);if(c.body)state[key].push(JSON.parse(JSON.stringify(c.body)));
+  const index=state[key].findIndex(v=>v.id===c.id);if(index>=0)state[key].splice(index,1);if(c.body)state[key].push({...JSON.parse(JSON.stringify(c.body)),version:c.version});
  }return state;
 }
 export function changeExecution(projects,tx,id,mutate,actor={kind:'system',id:'project-broker'}){

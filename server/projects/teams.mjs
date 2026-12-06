@@ -30,8 +30,9 @@ export class ProjectTeams {
       const executionId=x.streamId.slice('execution:'.length),projectId=this.projectForExecution(c,executionId);if(!projectId)continue;
       const team=c.changes.find(t=>t.kind==='team'&&t.id===x.body.teamId)?.body||this.projects.coordinator.core.read(executionId).teams.find(t=>t.id===x.body.teamId);
       if(!team?.projectTeamId)continue;
-      const lead=team.leadId===x.id,projectMemberId='member_'+digest([team.projectTeamId,lead?'lead':x.id]).slice(0,28);
-      this.change(c,projectId,'projectMember',{id:projectMemberId,projectTeamId:team.projectTeamId,name:x.body.name,role:x.body.role,createdAt:this.projects.state(projectId).members.find(m=>m.id===projectMemberId)?.createdAt||Date.now()});x.body={...x.body,projectMemberId};
+      const requested=x.body.projectMemberId,existing=requested&&this.projects.state(projectId).members.find(m=>m.id===requested&&m.projectTeamId===team.projectTeamId);if(requested&&!existing)fail('SCOPE_DENIED');
+      const lead=team.leadId===x.id,projectMemberId=requested||'member_'+digest([team.projectTeamId,lead?'lead':x.id]).slice(0,28);
+      this.change(c,projectId,'projectMember',{id:projectMemberId,projectTeamId:team.projectTeamId,name:existing?.name||x.body.name,role:existing?.role||x.body.role,createdAt:this.projects.state(projectId).members.find(m=>m.id===projectMemberId)?.createdAt||Date.now()});x.body={...x.body,projectMemberId};
     }
     return c;
   }

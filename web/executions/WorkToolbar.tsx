@@ -1,0 +1,5 @@
+import {ArrowLeft,Maximize2,Minimize2,X} from 'lucide-react';
+import {tr} from '../i18n';
+export function WorkToolbar({title,historical,connection,large,onLarge,onClose,onProjectHome}:{title:string;historical:boolean;connection:string;large:boolean;onLarge:()=>void;onClose:()=>void;onProjectHome?:()=>void}){
+ return <header className="hu-work-toolbar"><div>{onProjectHome&&<button className="hs-icon" aria-label={tr('Back to project overview')} title={tr('Back to project overview')} onClick={onProjectHome}><ArrowLeft size={16}/></button>}<div><small>{historical?tr('COLLABORATION HISTORY'):tr('Current work')}</small><h2 title={title}>{title}</h2></div></div><span className={'hu-transport '+connection}><i/>{historical?tr('History'):connection==='online'?tr('Records connected'):tr('Reconnecting')}</span><button className="hs-icon" aria-label={large?tr('Collapse work area'):tr('Expand work area')} onClick={onLarge}>{large?<Minimize2 size={16}/>:<Maximize2 size={16}/>}</button><button className="hs-icon" aria-label={tr('Close collaboration details')} onClick={onClose}><X size={17}/></button></header>;
+}

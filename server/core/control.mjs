@@ -1,6 +1,8 @@
 import { digest, fail } from './contracts.mjs';
 import { authenticate, authority, descendant, newId } from './organization.mjs';
 import { validateRefs, assertRefs } from './scopes.mjs';
+import {candidateDraftReady,candidateProducer,validateProvisionalInputs} from './provisional.mjs';
+import {sameRef} from './scopes.mjs';
 import { businessComplete } from './team-chat.mjs';
 const system = { kind: 'system', id: 'control', scopeId: 'system' };
 export function selectedTasks(snapshot, target) {
@@ -98,7 +100,7 @@ export async function reviseExecution(runtime, { commandId, actor = system, payl
       changed = false;
       for (const task of s.tasks.filter(t=>!['team_chat','coordination','project_coordination'].includes(t.purpose))) {
         const producers = task.inputs.filter(r => r.kind === 'artifact').map(ref => s.artifactVersions.find(v => v.artifactId === ref.id && v.artifactVersion === ref.version && v.digest === ref.digest)?.taskId);
-        if (!affected.has(task.id) && [...task.dependencyIds, ...producers].some(id => affected.has(id))) { affected.add(task.id); changed = true; }
+        if (!affected.has(task.id) && [...task.dependencyIds, ...producers,...(task.inputProducerTaskIds||[]),...(task.provisionalInputs||[]).map(ref=>candidateProducer(s,ref)?.producer.id)].some(id => affected.has(id))) { affected.add(task.id); changed = true; }
       }
     }
     const tasks = s.tasks.filter(t => affected.has(t.id)); checkAuthority(s, actor, tasks);
@@ -110,6 +112,7 @@ export async function reviseExecution(runtime, { commandId, actor = system, payl
       const projectId=runtime.projects.projectFor('execution',payload.executionId),own=runtime.repository.loadConversation(s.execution.conversationId).attachments;
       for(const ref of payload.inputs){
         if(own.some(a=>a.id===ref.id&&a.digest===ref.digest&&(a.materialVersion||1)===ref.version)){if(runtime.local&&!runtime.local.readable(ref.id))fail('LOCAL_CONNECTION_REVOKED');continue;}
+        if(ref.kind==='candidate'&&candidateDraftReady(s,ref))continue;
         if(ref.kind==='artifact'&&s.artifactVersions.some(v=>v.artifactId===ref.id&&v.artifactVersion===ref.version&&v.digest===ref.digest&&v.verified))continue;
         const old=(s.execution.projectInputGrants||[]).find(g=>g.ref.kind===ref.kind&&g.ref.id===ref.id&&g.ref.version===ref.version&&g.ref.digest===ref.digest),team=s.teams.find(t=>t.id===tasks[0].teamId),principal={scopeId:old?.scopeId||tasks[0].scopeId,teamId:old?.teamId||team?.projectTeamId,conversationId:s.execution.conversationId};
         const m=runtime.projects.materials.resolve(projectId,ref,principal);s.execution.projectInputGrants=(s.execution.projectInputGrants||[]).filter(g=>!(g.ref.kind===ref.kind&&g.ref.id===ref.id&&g.ref.version===ref.version&&g.ref.digest===ref.digest));s.execution.projectInputGrants.push({ref,materialId:m.id,grantVersion:m.grantVersion,...principal});
@@ -122,7 +125,8 @@ export async function reviseExecution(runtime, { commandId, actor = system, payl
         const contextHold=task.contextControlId;task.holds=(task.holds||[]).filter(id=>id!==contextHold&&!id.startsWith('project-context:'));task.contextRevoked=false;task.contextControlId=null;
         task.taskVersion++; task.leaseId = null; task.leaseExpiresAt = 0;
       if (direct.has(task.id)) { if (payload.goal) task.goal = payload.goal; if (payload.inputs) task.inputs = structuredClone(payload.inputs); if (payload.acceptance) task.acceptance = structuredClone(payload.acceptance); }
-      task.inputDigest = digest({ goal: task.goal, inputs: task.inputs, acceptance: task.acceptance, revision: commandId, dependencyIds: task.dependencyIds });
+      if(direct.has(task.id)&&(payload.inputs||payload.provisionalInputs!==undefined)){const provisional=payload.provisionalInputs??task.provisionalInputs?.filter(ref=>task.inputs.some(input=>sameRef(input,ref)));validateProvisionalInputs(task.inputs,provisional);if(provisional!==undefined)task.provisionalInputs=provisional.map(({kind,id,version,digest})=>({kind,id,version,digest}));}
+      task.inputDigest = digest({ goal: task.goal, inputs: task.inputs, acceptance: task.acceptance,provisionalInputs:task.provisionalInputs,revision: commandId, dependencyIds: task.dependencyIds });
       task.outputVerified = false; task.artifactRefs = []; task.holds = [...(task.holds || []), controlId]; task.held = true; task.status = runningTaskIds.includes(task.id) ? 'quiescing' : 'paused';
       const scope = s.scopes.find(x => x.id === task.scopeId);
         if(runtime.projects){const keep=ref=>{const g=(s.execution.projectInputGrants||[]).find(g=>g.ref.kind===ref.kind&&g.ref.id===ref.id&&g.ref.version===ref.version&&g.ref.digest===ref.digest);if(!g)return true;try{runtime.projects.materials.resolve(runtime.projects.projectFor('execution',payload.executionId),ref,{...g,materialId:g.materialId,grantVersion:g.grantVersion});return true;}catch{return false;}};scope.readRefs=scope.readRefs.filter(keep);scope.sharedRefs=(scope.sharedRefs||[]).filter(keep);for(const ref of task.inputs)if(!keep(ref))fail('SCOPE_DENIED','Replacement input has no current grant');}

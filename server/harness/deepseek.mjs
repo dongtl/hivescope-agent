@@ -1,3 +1,4 @@
+import {observeModelAdmissions} from './model-activity.mjs';
 import { spawn } from 'node:child_process';
 import { mkdir, writeFile, readFile, rename } from 'node:fs/promises';
 import { resolve, join } from 'node:path';
@@ -118,6 +119,10 @@ export function createDeepSeekAdapter({ config = {}, dataRoot, toolHost, permiss
       }
     }
     await permissionHost?.nativeEffect?.({...current.permissionContext,...entry.identity,requestId:current.requestId}, call);
+    if (!call.name?.startsWith('mcp__hive__') && ['start','finish','unknown'].includes(call.op)) {
+      const callId = 'native-' + createHash('sha256').update(nativeCallKey(call.sessionId || entry.identity.nativeSessionId, call.callId)).digest('hex').slice(0,32);
+      emit(entry, call.op === 'start' ? 'tool.started' : 'tool.finished', {callId,tool:call.name,...(call.op === 'unknown' ? {outcome:'unknown'} : {})}, current.requestId);
+    }
   }
   async function nativeApproval(entry, packet) {
     const p = {...packet.payload}, current = entry.current, controller = new AbortController();let context;
@@ -268,7 +273,7 @@ export function createDeepSeekAdapter({ config = {}, dataRoot, toolHost, permiss
     slot.entry = entry;
     try {
       entry.mcp = await createMcpHost({ toolHost, session: entry.identity, getRequest: () => ['running','closing'].includes(entry.phase) ? entry.current : null, onActivity: (event) => emit(entry, event.kind, event.data, event.requestId), ...(config.permissions?{nativePolicy:call=>nativePolicy(entry,call)}:{}) });
-      if(config.permissions)entry.modelProxy=await createRequestProxy({upstreamBaseURL:config.baseUrl||process.env.DEEPSEEK_BASE_URL||'https://api.deepseek.com/anthropic',apiKey:config.apiKey||process.env.DEEPSEEK_API_KEY,getRequest:()=>entry.phase==='running'?entry.current:null,acquire:modelHost?.acquire,onStart:e=>emit(entry,'model.started',{callId:e.id},e.requestId),onFinish:e=>emit(entry,'model.finished',{callId:e.id,outcome:String(e.status),durationMs:e.durationMs},e.requestId)});
+      if(config.permissions){const observation=observeModelAdmissions(modelHost?.acquire,{queued:e=>emit(entry,'model.queued',{callId:e.id},e.requestId),cancelled:e=>emit(entry,'model.finished',{callId:e.id,outcome:'cancelled'},e.requestId)});entry.modelProxy=await createRequestProxy({upstreamBaseURL:config.baseUrl||process.env.DEEPSEEK_BASE_URL||'https://api.deepseek.com/anthropic',apiKey:config.apiKey||process.env.DEEPSEEK_API_KEY,getRequest:()=>entry.phase==='running'?entry.current:null,acquire:observation.acquire,onStart:e=>{observation.started(e);emit(entry,'model.started',{callId:e.id},e.requestId);},onFinish:e=>emit(entry,'model.finished',{callId:e.id,outcome:String(e.status),durationMs:e.durationMs},e.requestId)});}
       const patch = join(folder, 'scoped.patch.json'); await writeFile(patch, JSON.stringify(buildScopedPatch({...entry.mcp,permissions:config.permissions,policyPlugin:fileURLToPath(new URL('./native-policy.mjs',import.meta.url)),sessionRoot:join(folder,'native','sessions'),toolCallTimeoutMs:(config.fileIOTimeoutMs??600000)+50000})), 'utf8');
       const options = { cwd: join(folder, 'workspace'), dsh_home: join(folder, 'native'), profile, ...(config.permissions?{approval_requests:true}:{}), patches: [patch], provider: 'deepseek-official', model: config.model ?? process.env.HIVE_MODEL ?? 'deepseek-v4-flash', max_tokens: nativeMaxTokens(config), initialize_timeout_seconds: 25, shutdown_timeout_seconds: 15, ...(entry.modelProxy?{base_url:entry.modelProxy.url,api_key:entry.modelProxy.token}:{...(config.baseUrl?{base_url:config.baseUrl}:{}),...(config.apiKey?{api_key:config.apiKey}:{})}), ...(process.platform === 'win32' ? { runtime_cwd: 'C:/' } : {}) };
       wire(entry, spawnProcess(config.python ?? harnessPython(), ['-B', fileURLToPath(new URL('./session_bridge.py', import.meta.url))], { cwd: folder, windowsHide: true, env: { ...process.env, PYTHONUTF8: '1',...(entry.modelProxy?{DEEPSEEK_API_KEY:entry.modelProxy.token,DEEPSEEK_BASE_URL:entry.modelProxy.url}:{}) }, stdio: ['pipe', 'pipe', 'pipe'] }));

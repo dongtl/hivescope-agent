@@ -5,6 +5,8 @@ One product, the same data and sessions. Historical experiments retain failures 
 
 | 指南 / Guide | 中文 | English |
 | --- | --- | --- |
+| 蜂巢统一体验 / Unified hive | [简体中文](unified-hive.md) | [English](en/unified-hive.md) |
+| 蜂巢体验验收 / Hive validation | [简体中文](unified-hive-validation.md) | [English](en/unified-hive-validation.md) |
 | 项目空间 / Project workspace | [简体中文](project-workspace.md) | [English](en/project-workspace.md) |
 | 项目验证 / Project validation | [简体中文](project-workspace-validation.md) | [English](en/project-workspace-validation.md) |
 | 会话上下文 / Conversation context | [简体中文](conversation-context.md) | [English](en/conversation-context.md) |

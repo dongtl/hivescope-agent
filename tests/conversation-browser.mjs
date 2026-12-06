@@ -33,7 +33,7 @@ try {
   await page.waitForFunction(() => !document.querySelector('[aria-label="重试这条消息"]'));
   await page.getByRole('textbox', { name: '给主助手发消息' }).fill('开始核对资料'); await page.getByRole('button', { name: '发送消息', exact: true }).click();
   await page.getByRole('button', { name: '展开协作', exact: true }).click();
-  await page.getByRole('heading', { name: '协作现场', exact: true }).waitFor();
+  await page.getByRole('heading', { name: '蜂巢现场', exact: true }).waitFor();
   await page.screenshot({ path: join(captures, 'conversation-scene.png'), animations: 'disabled' });
   const executionId = f.service.snapshot(id).conversation.executionIds[0]; assert.ok(executionId);
   assert.equal(await page.locator('input[name="agentCount"],input[name="capacity"],input[name="teamBudget"]').count(), 0);
@@ -49,7 +49,7 @@ try {
   await page.getByText('新要求已登记，相关工作正在按新版本调整。', { exact: true }).waitFor();
   assert.ok(f.runtime.read(executionId).tasks.some(t => t.goal.includes('注明数据来源')));
   for (const [width, height] of [[1440,1000],[1280,800],[390,844]]) {
-    await page.setViewportSize({ width, height }); await page.screenshot({ path: join(captures, `conversation-${width}.png`), fullPage: true, animations: 'disabled' });
+    await page.setViewportSize({ width, height }); if(width<=1280){const collapse=page.getByRole('button',{name:'收起协作',exact:true});if(await collapse.isVisible())await collapse.click();} await page.screenshot({ path: join(captures, `conversation-${width}.png`), fullPage: true, animations: 'disabled' });
     assert.ok(await page.getByRole('textbox', { name: '给主助手发消息' }).isVisible());
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1), false, 'page must not overflow horizontally');
     const input = await page.getByRole('textbox', { name: '给主助手发消息' }).boundingBox(); assert.ok(input.y >= 0 && input.y + input.height <= height, 'main input remains inside viewport');

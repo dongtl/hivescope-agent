@@ -2,6 +2,18 @@
   "schema": 1,
   "guides": [
     {
+      "id": "unified-hive",
+      "title": "蜂巢统一体验 / Unified hive",
+      "en": "docs/en/unified-hive.md",
+      "zh": "docs/unified-hive.md"
+    },
+    {
+      "id": "unified-hive-validation",
+      "title": "蜂巢体验验收 / Hive validation",
+      "en": "docs/en/unified-hive-validation.md",
+      "zh": "docs/unified-hive-validation.md"
+    },
+    {
       "id": "project-workspace",
       "title": "项目空间 / Project workspace",
       "en": "docs/en/project-workspace.md",

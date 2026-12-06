@@ -4,12 +4,15 @@ import { planDispatch } from './scheduler.mjs';
 import { coordinationNeeded, createCoordinationWork, blockingRequests, settleCoordination } from './collaboration.mjs';
 import { chatNeeded, createChatWork, settleChat } from './team-chat.mjs';
 import { discussionNeedsAdvance, advanceDiscussion, settleDiscussion } from './discussion.mjs';
+import {grantCandidateDraft} from './provisional.mjs';
 
 /** Admission and domain state are separate from one worker's native session. */
 export function attachExecutor(runtime, { adapter, models, toolGate, processGate, clock = Date.now, pollMs = 100, turnTimeoutMs = 180000, prepareActivation = async () => {}, buildInput } = {}) {
   const active = new Map(), quarantined = new Map();
   const keyOf = (executionId, taskId) => JSON.stringify([executionId, taskId]);
-  let timer, started = false, closing = false;
+  let timer, started = false, closing = false, lastAudit = clock();
+  const audited = new Map();
+  const admissionIdentity = task => task.attemptId || task.queueAdmissionId || 'queued@'+(task.queuedAt ?? task.version);
   const observations = () => ({ models: models.counts(), tools: toolGate.counts(), processes: processGate.counts() });
   const update = (executionId, kind, fn) => runtime.update(executionId, { kind }, fn);
   const current = (snapshot, task, fence) => task?.attemptId === fence?.attemptId && task?.leaseId === fence?.leaseId && task?.taskVersion === fence?.taskVersion && task?.inputDigest === fence?.inputDigest;
@@ -25,7 +28,7 @@ export function attachExecutor(runtime, { adapter, models, toolGate, processGate
       }
       if (agent.status !== 'idle') fail('AGENT_BUSY');
       if(agent.contextRevoked){agent.activationId=newId('activation');agent.sessionRef=null;agent.contextRevoked=false;}
-      task.status = 'queued'; task.queuedAgentId = agent.id; task.queuedAt = clock();
+      task.status = 'queued'; task.queuedAgentId = agent.id; task.queuedAt = clock(); task.queueAdmissionId = newId('queue');
       task.reason = null;
       agent.status = 'queued'; agent.taskId = task.id;
       emit('scheduler.dispatched', { ...decision, agentId: agent.id, taskId: task.id });
@@ -104,13 +107,40 @@ export function attachExecutor(runtime, { adapter, models, toolGate, processGate
           const effects = s.toolReceipts.filter(r => r.requestId === fence?.attemptId && ['started', 'unknown'].includes(r.state)).map(r => r.callId);
           if (effects.length && task && current(s, task, fence) && task.status !== 'done') { task.status = 'unknown'; task.held = true; task.pendingEffects = effects; }
         }
+        if(confirmed&&task&&current(s,task,fence)&&!['done','cancelled','unknown'].includes(task.status))for(const candidate of s.candidates.filter(c=>c.fence.taskId===task.id&&c.status!=='published'))if(candidate.fence.attemptId===task.attemptId)grantCandidateDraft(s,candidate);
         emit('task.turn_settled', { taskId, agentId: assignment.agentId, state: task?.status, error: failure?.code || null, finishReason: failure?.finishReason || null, confirmed, response: finalText });
       });
       active.delete(key);
     }
   }
+  function auditOrphans() {
+    if (clock() - lastAudit < 1000) return;
+    lastAudit = clock();
+    for (const execution of runtime.repository.list('execution')) {
+      if (execution.status !== 'running' || runtime.recoveryOperations?.has(execution.id)) continue;
+      if (runtime.projects && runtime.projects.raw(runtime.projects.projectFor('execution',execution.id))?.status !== 'active') continue;
+      const snapshot = runtime.read(execution.id), orphans = snapshot.tasks.filter(task => {
+        const agent = snapshot.agents.find(a => a.id === (task.ownerId || task.queuedAgentId));
+        return ['running','queued'].includes(task.status) && !task.held && !agent?.contextRevoked && !active.has(keyOf(execution.id,task.id)) && audited.get(keyOf(execution.id,task.id)) !== admissionIdentity(task);
+      });
+      if (!orphans.length) continue;
+      update(execution.id,'recovery.audit_started',(s,emit) => {
+        for (const original of orphans) {
+          audited.set(keyOf(execution.id,original.id),admissionIdentity(original));
+          const task = s.tasks.find(t => t.id === original.id);
+          task.automaticRecoveries = (task.automaticRecoveries || 0) + 1;
+          // Repeated loss of ownership requires an explicit repair; never loop model turns.
+          if (task.automaticRecoveries > 2) { task.held = true; task.holds = [...new Set([...(task.holds || []),'repeated_orphan'])]; }
+          emit('recovery.audit_started',{taskId:task.id,attemptId:task.attemptId,automaticRecoveries:task.automaticRecoveries});
+        }
+      });
+      void runtime.reconcileExecution(execution.id).catch(error => { controller.lastError = error; });
+    }
+  }
   function tick() {
-    if (closing || runtime.closing || runtime.unaccountedNative?.size) return;
+    if (closing || runtime.closing) return;
+    auditOrphans();
+    if (runtime.unaccountedNative?.size) return;
     void runtime.projects?.channels.pump();
     void runtime.projects?.requests.pump();
     const processes = processGate.counts();

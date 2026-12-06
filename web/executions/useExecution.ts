@@ -140,7 +140,7 @@ export function useExecution(id: string) {
     const url = useCallback((cursor: number | null) => { const value = new URL(location.href); value.searchParams.set('execution', id); if (cursor === null)
         value.searchParams.delete('cursor');
     else
-        value.searchParams.set('cursor', String(cursor)); history.replaceState({}, '', value); }, [id]);
+        value.searchParams.set('cursor', String(cursor)); history.replaceState({}, '', value);window.dispatchEvent(new Event('hivescope:inspection')); }, [id]);
     const seek = useCallback((cursor: number) => { try {
         log.current.seek(Math.max(0, Math.min(log.current.head, cursor)));
         url(log.current.cursor);

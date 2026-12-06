@@ -51,6 +51,15 @@ test('same_file_base_change_enters_conflict and creates a new merge task', async
   assert.ok(s.tasks.some(task => task.mergeCandidateId === cb.id && task.status === 'ready'));
   assert.deepEqual(s.tasks.find(task => task.id === downstream).dependencyIds, [conflict.result.mergeTaskId]);
 });
+test('existing conflict resolution still publishes only after its original independent acceptance check',async t=>{
+ const f=await setup(t),a=f.lease(),second=(await f.command('task.delegate',work(f.executionId,f.queen.teamId,{acceptance:{verifierId:'answer'}}))).result.taskId;
+ f.runtime.update(f.executionId,{kind:'fixture.merge_worker'},s=>s.agents.push({...s.agents[0],id:'merge-other',activationId:'merge-other-activation',status:'idle',taskId:null}));
+ const b=f.runtime.leaseTask({executionId:f.executionId,taskId:second,agentId:'merge-other'}),ca=await f.stage(a),cb=await f.stage(b);await f.runtime.submitCandidate({commandId:'merge-winner',fence:a,candidateRef:ca,verificationRef:await f.verify(ca)});
+ const conflict=await f.runtime.submitCandidate({commandId:'merge-conflict',fence:b,candidateRef:cb,verificationRef:await f.verify(cb)}),merge=f.runtime.read(f.executionId).tasks.find(t=>t.id===conflict.result.mergeTaskId);
+ f.runtime.update(f.executionId,{kind:'fixture.both_native_stopped'},s=>{for(const task of s.tasks.filter(t=>[a.taskId,b.taskId].includes(t.id)))task.nativeStopConfirmed=true;s.agents[0].status='idle';});
+ const fence=f.runtime.leaseTask({executionId:f.executionId,taskId:merge.id,agentId:f.queen.id}),candidateRef=await f.runtime.stageCandidate({fence,baseVersions:merge.publicationBaseVersions,files:[{path:'answer.txt',content:'42 merged'}]}),verificationRef=await f.verify(candidateRef);
+ const result=await f.runtime.submitCandidate({commandId:'merge-resolved',fence,candidateRef,verificationRef});assert.equal(result.result.status,'published');assert.equal(f.runtime.read(f.executionId).artifacts[0].version,2);
+});
 test('crash_between_blob_write_and_commit_never_publishes_partial_artifact', async t => {
   const f = await setup(t), fence = f.lease();
   f.store.db.exec("CREATE TRIGGER crash_stage BEFORE INSERT ON core_events WHEN json_extract(NEW.body,'$.kind')='candidate.staged' BEGIN SELECT RAISE(ABORT,'simulated crash'); END;");

@@ -1,3 +1,4 @@
+import {clickWorkTab} from './helpers/work-tabs.mjs';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { mkdir, writeFile } from 'node:fs/promises';
@@ -32,8 +33,8 @@ try {
   await page.getByRole('navigation', { name: '工作视图' }).waitFor();
   assert.equal(await page.locator('.hs-sidebar').count(), 1); assert.equal(await page.locator('.side-rail').count(), 0);
   for (const name of ['协作现场','组沟通','任务清单','成员名册','协作请求','资料与成果','日志与诊断','协作回放']) assert.ok(await page.getByRole('tab', { name, exact: true }).isVisible(), name);
-  await page.getByRole('tab', { name: '日志与诊断', exact: true }).click(); await page.getByLabel('搜索事件').waitFor();
-  await page.getByRole('tab', { name: '协作回放', exact: true }).click(); await page.getByRole('heading', { name: '协作回放', exact: true }).waitFor();
+  await clickWorkTab(page,{ name: '日志与诊断', exact: true }); await page.getByLabel('搜索事件').waitFor();
+  await clickWorkTab(page,{ name: '协作回放', exact: true }); await page.getByRole('heading', { name: '协作回放', exact: true }).waitFor();
   assert.equal(await page.getByRole('button', { name: '新建运行', exact: true }).count(), 0);
   await page.reload(); await page.getByRole('heading', { name: '协作回放', exact: true }).waitFor();
   await page.getByRole('button', { name: '新对话', exact: true }).click(); await page.getByRole('textbox', { name: '给主助手发消息' }).waitFor();
@@ -57,7 +58,8 @@ try {
     await page.getByRole('button', { name: '查看日志与诊断', exact: true }).click();
     await page.getByRole('heading', { name: '日志与诊断', exact: true }).waitFor();
     const conversationId = new URL(page.url()).searchParams.get('conversation'), executionId = f.service.snapshot(conversationId).conversation.executionIds[0];
-    for (const name of ['协作现场','组沟通','任务清单','成员名册','协作请求','资料与成果','日志与诊断','协作回放']) await page.getByRole('tab', { name, exact: true }).waitFor();
+    for (const name of ['协作现场','组沟通','任务清单','成员名册','协作请求','资料与成果','日志与诊断','协作回放']) await clickWorkTab(page,{name,exact:true});
+    await clickWorkTab(page,{name:'日志与诊断',exact:true});
     await page.getByLabel('搜索日志').fill('task.delegated'); await page.locator('[data-log-row]').first().click();
     await page.getByRole('heading', { name: '事件详情', exact: true }).waitFor();
     const seq = Number(await page.locator('[data-event-detail]').getAttribute('data-event-detail')); assert.ok(seq > 0);
@@ -65,12 +67,12 @@ try {
     await page.waitForFunction(seq => Number(document.querySelector('.hs-execution')?.getAttribute('data-cursor')) === seq, seq);
     await page.getByRole('button', { name: '暂停工作', exact: true }).waitFor({ state: 'visible' }); assert.ok(await page.getByRole('button', { name: '暂停工作', exact: true }).isDisabled());
     await page.getByRole('button', { name: '回到现场', exact: true }).first().click();
-    await page.getByRole('tab', { name: '任务清单', exact: true }).click(); await page.getByLabel('搜索任务').waitFor(); await page.locator('[data-task-row]').first().click();
+    await clickWorkTab(page,{ name: '任务清单', exact: true }); await page.getByLabel('搜索任务').waitFor(); await page.locator('[data-task-row]').first().click();
     await page.getByRole('heading', { name: '任务详情', exact: true }).waitFor();
-    await page.getByRole('tab', { name: '成员名册', exact: true }).click(); await page.getByLabel('搜索成员').waitFor(); assert.ok(await page.locator('[data-member-row]').count() > 0);
-    await page.getByRole('tab', { name: '协作请求', exact: true }).click(); await page.getByRole('heading', { name: '协作请求', exact: true }).waitFor();
-    await page.getByRole('tab', { name: '资料与成果', exact: true }).click(); await page.getByRole('heading', { name: /已发布成果/ }).waitFor();
-    await page.getByRole('tab', { name: '组沟通', exact: true }).click(); await page.getByLabel('沟通频道').waitFor();
+    await clickWorkTab(page,{ name: '成员名册', exact: true }); await page.getByLabel('搜索成员').waitFor(); assert.ok(await page.locator('[data-member-row]').count() > 0);
+    await clickWorkTab(page,{ name: '协作请求', exact: true }); await page.getByRole('heading', { name: '协作请求', exact: true }).waitFor();
+    await clickWorkTab(page,{ name: '资料与成果', exact: true }); await page.getByRole('heading', { name: /已发布成果/ }).waitFor();
+    await clickWorkTab(page,{ name: '组沟通', exact: true }); await page.getByLabel('沟通频道').waitFor();
     await page.getByRole('textbox', { name: '给主助手发消息' }).fill('开始另一项独立工作'); await page.getByRole('button', { name: '发送消息', exact: true }).click();
     await page.waitForFunction(() => document.querySelector('[aria-label="查看工作"]')?.options.length === 2);
     const ids = f.service.snapshot(conversationId).conversation.executionIds;

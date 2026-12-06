@@ -7,7 +7,7 @@ const a=p.create({clientId:crypto.randomUUID(),title:'Review project A'}),b=p.cr
 const first=await p.startDiscussion(a.id,{clientId:crypto.randomUUID(),conversationId:c,question:'Exercise partial recovery'});await until(()=>f.runtime.read(first.executionId).execution.status==='completed','initial partial discussion');
 let browser;
 try{
- browser=await chromium.launch({headless:true});const page=await browser.newPage({viewport:{width:1440,height:960},locale:'en'});page.setDefaultTimeout(12000);page.on('pageerror',e=>errors.push(e.message));
+ browser=await chromium.launch({headless:true,...(process.env.HIVE_BROWSER?{executablePath:process.env.HIVE_BROWSER}:{})});const page=await browser.newPage({viewport:{width:1440,height:960},locale:'en'});page.setDefaultTimeout(12000);page.on('pageerror',e=>errors.push(e.message));
  const url=()=>f.base+'/?lang=en&project='+a.id+'&conversation='+c;
  await page.goto(url()+'&execution='+first.executionId);await page.getByRole('button',{name:/^Retry perspective /}).first().click();await until(()=>f.runtime.read(first.executionId).execution.discussion.outcome==='complete','replacement summary after retry');await page.getByText('Replaces an earlier discussion summary',{exact:true}).waitFor();assert.equal(f.service.snapshot(c).messages.filter(m=>m.discussionSummary).length,2);
  const openDiscussion=async()=>{await page.getByRole('button',{name:'Back to project overview',exact:true}).click();await page.getByRole('button',{name:'Teams',exact:true}).click();await page.locator('.hp-discuss summary').click();};

@@ -14,6 +14,8 @@ DeepSeek Harness's own code remains under its [MIT license](https://github.com/d
 
 This is the real interface with generated test data. The screenshot does not prove a live model task, large-scale inference concurrency or benchmark success.
 
+Chat, the hive scene, group messages, outputs, complete logs and event replay now share one work context. Inspection stays independent of the send target, and pending actions can be scoped to work, chat or project. See the [unified experience guide](docs/en/unified-hive.md) and [validation with limits](docs/en/unified-hive-validation.md).
+
 ## What it does
 
 Start a conversation, discuss an idea, add sources, or request a concrete deliverable. The model decides whether to organize work and how to delegate. Chat does not require creating a run or predicting an agent count.

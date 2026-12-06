@@ -1,4 +1,5 @@
 import { tr, useLocale, getLocale, systemText, formatClock } from "../i18n";
+import type {ActivityDetail} from '../../shared/work-activity.mjs';
 export interface Capability {
     ready: boolean;
     model: string;
@@ -6,6 +7,7 @@ export interface Capability {
     code?: string;
 }
 export interface Attachment {
+    materialVersion?:number;
     id: string;
     clientId: string;
     name: string;
@@ -44,6 +46,7 @@ export interface LocalConnection {
     };
 }
 export interface Message {
+    workDelivery?:boolean;
     discussionSummary?: boolean;
     discussionOutcome?: string;
     supersedesMessageId?: string;
@@ -76,6 +79,7 @@ export interface Conversation {
 export interface PermissionSettings {preset:string;revision:number;state:string;pendingCount:number;options:{value:string;name?:string}[];catalogVerified?:boolean;errorCode?:string;applied?:{verified:boolean};}
 export interface NativeApproval {id:string;kind?:string;state:string;outcome?:string;answers?:{id:string;selected:string[];custom?:string}[];permissionRevision:number;createdAt:number;agentId:string;executionId?:string;taskId?:string;nativeSessionId:string;rootSessionId:string;toolName:string;arguments?:unknown;reason?:string;questions?:{id:string;question:string;options?:(string|{label:string;description?:string})[]}[];}
 export interface ConversationSnapshot {
+    activityDetail?:ActivityDetail;
     permissions?:PermissionSettings;
     approvals?:NativeApproval[];
     workspaceVersion?: number;
@@ -98,6 +102,8 @@ export interface ConversationSnapshot {
     activity: string;
 }
 export interface Team {
+    description?:string;
+    scopeId?:string;
     id: string;
     name: string;
     parentId?: string;
@@ -156,6 +162,10 @@ export interface Artifact {
     workspaceDelta?: boolean;
 }
 export interface TeamMessage {
+    recipientIds?:string[];
+    materialRefs?:import('../projects/model').MaterialRef[];
+    replyCancelled?:boolean;
+    repliedRecipientIds?:string[];
     id: string;
     channel: string;
     teamId: string;
@@ -230,12 +240,14 @@ export interface ExecutionSnapshot {
     candidates: {
         id: string;
         status: string;
+        unverifiedReason?:string;
         files: {
             path: string;
             size: number;
             workspaceDelta?: boolean;
         }[];
         localChangeSet?: {
+            connectionId?:string;
             ownChanges: {
                 path: string;
                 action: string;
@@ -247,6 +259,7 @@ export interface ExecutionSnapshot {
         };
         fence: {
             taskId: string;
+            taskVersion?:number;
         };
     }[];
     verifications: {
@@ -255,6 +268,7 @@ export interface ExecutionSnapshot {
         verifierId: string;
         status: string;
         result: {
+            passed?:boolean;
             error?: string;
             output?: string;
             reason?: string;

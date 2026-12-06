@@ -37,6 +37,7 @@ export async function handleProjectRequest({req,res,url,coordinator,streams}){
         if(p.length===6&&req.method==='GET'){sendJson(res,200,projects.channels.messages(id,p[4]));return true;}
         if(p.length===6&&req.method==='POST'){sendJson(res,201,projects.channels.send(id,{...await readJson(req),teamId:p[4]}));return true;}
         if(p[6]&&p[7]==='retry'&&req.method==='POST'){sendJson(res,202,await projects.channels.retry(id,{...await readJson(req),teamId:p[4],messageId:p[6]}));return true;}
+        if(p[6]&&p[7]==='cancel'&&req.method==='POST'){sendJson(res,202,await projects.channels.cancel(id,{...await readJson(req),teamId:p[4],messageId:p[6]}));return true;}
       }
     }
     if(p[3]==='materials'){
@@ -61,7 +62,7 @@ export async function handleProjectRequest({req,res,url,coordinator,streams}){
     }
     if(req.method==='GET'){
       if(p.length===3||p[3]==='overview'){sendJson(res,200,projects.overview(id));return true;}
-      if(p[3]==='pending'){sendJson(res,200,await projects.pending(id));return true;}
+      if(p[3]==='pending'){const selected=Object.fromEntries(['scope','conversationId','executionId','includeConversation'].filter(key=>url.searchParams.has(key)).map(key=>[key,url.searchParams.get(key)]));sendJson(res,200,await projects.pending(id,selected));return true;}
       if(p[3]==='activities'){sendJson(res,200,url.searchParams.has('tail')?projects.feed.tail(id,{limit:url.searchParams.get('tail'),until:url.searchParams.get('until')??projects.feed.head(id)}):projects.activities(id,options(url,req)));return true;}
       if(p[3]==='stream'){startProjectStream({req,res,projects,projectId:id,url,streams});return true;}
       if(p[3]==='conversations'){sendJson(res,200,projects.overview(id).conversations);return true;}

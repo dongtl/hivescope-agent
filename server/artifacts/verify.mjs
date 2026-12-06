@@ -7,6 +7,7 @@ import {projectChanges} from '../local/tree.mjs';
 import { assertCurrentFence } from '../core/fence.mjs';
 import { dependencyReady, inputLineageReady } from '../core/scheduler.mjs';
 import { blockingRequests } from '../core/collaboration.mjs';
+import {candidateDraftReady,candidateMaterials,draftDependenciesReady,grantCandidateDraft} from '../core/provisional.mjs';
 import { businessComplete } from '../core/team-chat.mjs';
 const manifest = c => ({ fence: c.fence, baseVersions: c.baseVersions, files: c.files,...(c.localChangeSet?{localChangeSet:c.localChangeSet}:{}) });
 const humanVerifierDigest = digest({ id: 'human', version: '1' });
@@ -29,7 +30,7 @@ export function attachArtifacts(runtime, { dataDir, verifiers, blobs = new Artif
       if (ref.kind === 'candidate') {
         const match = /^(.*)-file-(\d+)$/.exec(ref.id), item = match && runtime.read(executionId).candidates.find(c => c.id === match[1])?.files[Number(match[2])];
         if (!item || ref.version !== 1 || item.digest !== ref.digest) fail('MATERIAL_NOT_FOUND');
-        return { path: item.path, digest: item.digest, size: item.size, unverified: true };
+        return { path: item.path, digest: item.digest, size: item.size, unverified: true,provisionalEligible:candidateDraftReady(runtime.read(executionId),ref) };
       }
       if (ref.kind === 'artifact') {
         const item = runtime.read(executionId).artifactVersions.find(v => v.artifactId === ref.id && v.artifactVersion === ref.version && v.digest === ref.digest);
@@ -129,17 +130,18 @@ export function attachArtifacts(runtime, { dataDir, verifiers, blobs = new Artif
           assertCurrentFence({ executionId: s.execution.id, taskId: possible.id, taskVersion: possible.taskVersion, inputDigest: possible.inputDigest, attemptId: possible.attemptId, ownerId: possible.ownerId, leaseId: possible.leaseId }, fence, possible.leaseExpiresAt, runtime.clock()); task = possible;
         } else task = runtime.assertFence(s, fence);
         if (blockingRequests(s, task).length || task.pendingCollaborationUpdate) fail('COLLABORATION_PENDING', 'Consume the committed collaboration result in a fresh attempt before publishing');
-        if (!dependencyReady(task, s.tasks)) fail('DEPENDENCIES_PENDING');
+        if (!draftDependenciesReady(s,task)) fail('DEPENDENCIES_PENDING');
         if (!inputLineageReady(s, task)) fail('STALE_INPUTS', 'The consumed producer version changed and needs a new authorized version');
         const returned = s.tasks.filter(t => task.dependencyIds.includes(t.id)).flatMap(t => t.artifactRefs || []);
         if (returned.some(ref => !task.inputs.some(input => sameRef(input, ref)))) fail('STALE_INPUTS', 'Start a fresh attempt with the completed dependency versions before publication');
         if (!v || v.candidateDigest !== c.digest || v.candidateId !== c.id || v.inputDigest !== fence.inputDigest || v.acceptanceDigest !== digest(task.acceptance) || v.verifierDigest !== currentVerifier) fail('VERIFICATION_STALE');
         const stored = s.candidates.find(x => x.id === c.id);
+        if(task.provisionalInputs?.length&&!task.mergeCandidateId){grantCandidateDraft(s,c);stored.status='unverified';stored.unverifiedReason='PROVISIONAL_INPUTS';task.outputVerified=false;task.status='unverified';emit('candidate.unpublished',{taskId:task.id,candidateId:c.id,status:'unverified',reason:'PROVISIONAL_INPUTS',verificationId:v.id});return {status:'unverified',candidateRef,reason:'PROVISIONAL_INPUTS',draftInputs:candidateMaterials(c),verification:v.result};}
         if (v.status !== 'verified') {
-          stored.status = v.status; task.outputVerified = false;
+          stored.status = v.status; task.outputVerified = false;grantCandidateDraft(s,c);
           if (v.status === 'rejected') { task.rejectionCount = (task.rejectionCount || 0) + 1; task.lastRejectedDigest = c.digest; task.status = task.status === 'reviewing' || task.rejectionCount >= 3 ? 'blocked' : 'running'; }
           else task.status = v.status;
-          emit('candidate.unpublished', { taskId: task.id, candidateId: c.id, status: v.status }); return { status: v.status, candidateRef, verification: v.result };
+          emit('candidate.unpublished', { taskId: task.id, candidateId: c.id, status: v.status }); return { status: v.status, candidateRef,draftInputs:candidateMaterials(c),verification: v.result };
         }
         const conflicts = c.files.filter(f => (s.artifacts.find(a => a.path.toLowerCase() === f.path.toLowerCase())?.version || 0) !== c.baseVersions[f.path]);
         if (conflicts.length) {
@@ -149,7 +151,7 @@ export function attachArtifacts(runtime, { dataDir, verifiers, blobs = new Artif
           const scope = s.scopes.find(scope => scope.id === task.scopeId);
           for (const ref of refs) if (!scope.readRefs.some(r => sameRef(r, ref))) scope.readRefs.push(ref);
           const publicationBaseVersions = Object.fromEntries(c.files.map(file => [file.path, s.artifacts.find(a => a.path.toLowerCase() === file.path.toLowerCase())?.version || 0]));
-          const merge = { ...task, id: newId('task'), taskVersion: 1, version: undefined, title: '解决交付冲突：' + task.title, goal: task.goal + '\nResolve changed baselines before resubmitting: ' + conflicts.map(f => f.path).join(', ') + '. Read both the published artifact and unverified candidate inputs; reconcile both changes.', inputs: [...task.inputs, ...refs], publicationBaseVersions, rejectionCount: 0, outputVerified: false, artifactRefs: [], dependencyIds: [], ownerId: null, attemptId: null, leaseId: null, leaseExpiresAt: null, status: 'ready', mergeCandidateId: c.id, createdAt: runtime.clock() };
+          const merge = { ...task, id: newId('task'), taskVersion: 1, version: undefined, title: '解决交付冲突：' + task.title, goal: task.goal + '\nResolve changed baselines before resubmitting: ' + conflicts.map(f => f.path).join(', ') + '. Read both the published artifact and unverified candidate inputs; reconcile both changes.', inputs: [...task.inputs, ...refs], publicationBaseVersions, rejectionCount: 0, outputVerified: false, artifactRefs: [], dependencyIds: [], ownerId: null, attemptId: null, leaseId: null, leaseExpiresAt: null, status: 'ready', mergeCandidateId: c.id, provisionalInputs:refs.filter(ref=>ref.kind==='candidate'),createdAt: runtime.clock() };
           delete merge.version; delete merge.preferredAgentId;
           merge.inputDigest = digest({ goal: merge.goal, inputs: merge.inputs, acceptance: merge.acceptance, conflicts: conflicts.map(f => ({ path: f.path, version: s.artifacts.find(a => a.path.toLowerCase() === f.path.toLowerCase())?.version || 0 })) });
           s.tasks.push(merge);

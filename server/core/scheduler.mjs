@@ -1,7 +1,8 @@
 import { assertRefs } from './scopes.mjs';
+import {provisionalInputReady,draftDependenciesReady} from './provisional.mjs';
 export function effectiveInputs(snapshot, task) {
   const scope = snapshot.scopes.find(s => s.id === task.scopeId);
-  if (task.purpose === 'team_chat') return scope?.readRefs || [];
+  if (task.purpose === 'team_chat') return task.chatMaterialRefs!==undefined ? task.chatMaterialRefs : scope?.readRefs || [];
   if (!task.dependencyIds.length && !scope?.sharedRefs?.length) return task.inputs;
   const outputs = snapshot.tasks.filter(t => task.dependencyIds.includes(t.id)).flatMap(t => t.artifactRefs || []);
   const available = [...task.inputs, ...(scope?.sharedRefs || [])];
@@ -11,6 +12,7 @@ export function effectiveInputs(snapshot, task) {
 }
 export function inputLineageReady(snapshot, task, inputs = task.inputs) {
   return inputs.every(ref => {
+    if(ref.kind==='candidate')return ['team_chat','discussion','discussion_summary'].includes(task.purpose)||provisionalInputReady(snapshot,task,ref);
     if (ref.kind !== 'artifact') return true;
     const material = snapshot.artifactVersions.find(v => v.artifactId === ref.id && v.artifactVersion === ref.version && v.digest === ref.digest);
     const producer = material?.taskId && snapshot.tasks.find(t => t.id === material.taskId);
@@ -31,7 +33,7 @@ export function planDispatch(snapshot, resources, now) {
     if (snapshot.execution.status !== 'running' && !['team_chat','project_coordination'].includes(task.purpose)) continue;
     let reason = 'independent work is ready';
     const scope = snapshot.scopes.find(s => s.id === task.scopeId), team = snapshot.teams.find(t => t.id === task.teamId);
-    let ready = !task.held && (team?.status === 'active' || (team && ['team_chat','project_coordination'].includes(task.purpose))) && dependencyReady(task, snapshot.tasks);
+    let ready = !task.held && (team?.status === 'active' || (team && ['team_chat','project_coordination'].includes(task.purpose))) && draftDependenciesReady(snapshot,task);
     if (!ready) reason = task.held ? 'paused branch' : 'waiting for dependencies or team';
     try { assertRefs(scope, effectiveInputs(snapshot, task)); if (task.capabilities.some(c => !scope.toolIds.includes(c))) { ready = false; reason = 'required tool is outside grant'; } }
     catch { ready = false; reason = 'dependency material is missing a shared grant'; }

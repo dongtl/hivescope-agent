@@ -14,6 +14,7 @@ import {ProjectConnections} from './connections.mjs';
 import {projectPending,detailedProjectPending} from './pending.mjs';
 import {ProjectLifecycle} from './lifecycle.mjs';
 import {publicProjectOverview} from './public.mjs';
+import {prepareWorkDeliveries} from '../conversations/deliveries.mjs';
 
 export const defaultProjectId='project_personal';
 const collections={links:'projectLink',teams:'projectTeam',members:'projectMember',bindings:'teamBinding',materials:'projectMaterial',facts:'projectFact',channels:'projectChannel',messages:'projectMessage',requests:'projectRequest',contexts:'contextLineage',connections:'projectConnection',restrictions:'contextRestriction',intents:'projectIntent'};
@@ -64,7 +65,7 @@ export class ProjectService {
     for(const x of input.changes){if(!x.body||x.version!==1)continue;
       if(x.kind==='conversation')this.link(c,'conversation',x.id,x.body.projectId??defaultProjectId);
       else if(x.kind==='execution'){const parent=input.changes.find(v=>v.kind==='conversation'&&v.id===x.body.conversationId)?.body;this.link(c,'execution',x.id,this.projectFor('conversation',x.body.conversationId)||parent?.projectId||defaultProjectId);}
-    }this.teams?.prepareCommit(c);this.channels?.prepareCommit(c);this.connections?.prepareCommit(c);this.requests?.prepareCommit(c);return c;
+    }this.teams?.prepareCommit(c);this.channels?.prepareCommit(c);this.connections?.prepareCommit(c);this.requests?.prepareCommit(c);if(this.channels)prepareWorkDeliveries(this.coordinator.conversations,c);return c;
   }
   backfill(){
     const c={expected:{},changes:[],events:[]};
@@ -82,23 +83,26 @@ export class ProjectService {
     const works=[...executions.map(e=>({id:e.id,kind:'execution',conversationId:e.conversationId,title:e.goal,status:e.status,createdAt:e.createdAt,mode:e.mode||'execution',outcome:e.discussion?.outcome})),...legacy.map(r=>({id:r.id,kind:'run',title:r.name,status:r.status,createdAt:r.createdAt}))].sort((a,b)=>b.createdAt-a.createdAt);
     return publicProjectOverview(state,{teams:this.teams.roster(projectId),conversations,works,feedSeq:this.feed.head(projectId),pending:projectPending(this,projectId)});
   }
-  async pending(id){return {items:await detailedProjectPending(this,id)};}
+  async pending(id,options={}){return {items:await detailedProjectPending(this,id,options)};}
   activities(id,options){return this.feed.page(id,options);}
   change(c,projectId,kind,body){
     const s=stream('project',projectId),pending=c.changes.find(x=>x.streamId===s&&x.kind===kind&&x.id===body.id),old=pending?.body||this.repository.entity(s,kind,body.id);
     c.expected[s]??=this.repository.head(s);if(pending)pending.body={...old,...body};else c.changes.push({streamId:s,kind,id:body.id,version:(old?.version||0)+1,body:{...old,...body}});
   }
-  async startDiscussion(projectId,{clientId,conversationId,question,participants,attachmentIds=[],projectMaterialIds=[],locale,triggerMessageId,channelId,originChannelMessageId},actor={kind:'human',id:'local-user',scopeId:'project-discussions'}){
+  async startDiscussion(projectId,{clientId,conversationId,question,participants,attachmentIds=[],projectMaterialIds=[],locale,triggerMessageId,channelId,originChannelMessageId,materialGrants=[]},actor={kind:'human',id:'local-user',scopeId:'project-discussions'}){
     clientIdentity(clientId);this.assertMember(projectId,'conversation',conversationId);if(typeof question!=='string'||!question.trim()||question.length>16000)fail('INVALID_COMMAND');
     if(channelId||originChannelMessageId){
       const s=this.state(projectId),origin=s.messages.find(m=>m.id===originChannelMessageId&&m.channelId===channelId&&m.conversationId===conversationId&&m.sender.kind==='human'),intent=s.intents.find(i=>i.messageId===originChannelMessageId&&i.channelId===channelId&&i.conversationId===conversationId&&i.payload.clientId===clientId);
       if(actor.kind!=='system'||actor.id!=='project-channel'||actor.scopeId!=='project-channel:'+projectId||!origin||!intent||!['pending','started'].includes(intent.status)||participants?.length!==1||participants[0].projectTeamId!==origin.projectTeamId||this.channels.channelId(projectId,origin.projectTeamId)!==channelId||question!==origin.text)fail('SCOPE_DENIED');
     }
     if(triggerMessageId){const c=this.coordinator.conversations.persistence.load(conversationId);if(actor.kind!=='system'||actor.id!=='conversation-main'||actor.scopeId!==c.scope.id||!c.messages.some(m=>m.id===triggerMessageId&&m.role==='user'))fail('SCOPE_DENIED');}
+    if(participants)for(const participant of participants)if(participant.projectMemberId&&!this.state(projectId).members.some(m=>m.id===participant.projectMemberId&&m.projectTeamId===participant.projectTeamId))fail('SCOPE_DENIED');
+    if(!Array.isArray(materialGrants)||materialGrants.length>1000||materialGrants.length&&!channelId)fail('SCOPE_DENIED');
+    for(const g of materialGrants)this.materials.resolve(projectId,g.ref,{materialId:g.materialId,grantVersion:g.grantVersion,teamId:participants?.[0]?.projectTeamId});
     const inputs=this.coordinator.conversations.attachments.resolve(conversationId,attachmentIds);
     if(!Array.isArray(projectMaterialIds)||projectMaterialIds.length>1000)fail('INVALID_COMMAND');
-    for(const id of new Set(projectMaterialIds)){const m=this.materials.get(projectId,id);this.materials.resolve(projectId,m.sourceRef);if(!inputs.some(r=>r.id===m.sourceRef.id&&r.version===m.sourceRef.version&&r.digest===m.sourceRef.digest))inputs.push(m.sourceRef);}
-    return (await this.coordinator.core.command({commandId:clientId,actor,kind:'discussion.start',payload:{conversationId,goal:question,inputs,...(participants?{participants}:{}),...(locale?{locale}:{}),...(triggerMessageId?{triggerMessageId}:{}),...(channelId?{channelId,originChannelMessageId}:{})}})).result;
+    for(const id of new Set(projectMaterialIds)){const m=this.materials.get(projectId,id);this.materials.resolve(projectId,m.sourceRef,{teamId:participants?.length===1?participants[0].projectTeamId:undefined});if(!inputs.some(r=>r.id===m.sourceRef.id&&r.version===m.sourceRef.version&&r.digest===m.sourceRef.digest))inputs.push(m.sourceRef);}
+    return (await this.coordinator.core.command({commandId:clientId,actor,kind:'discussion.start',payload:{conversationId,goal:question,inputs,...(participants?{participants}:{}),...(locale?{locale}:{}),...(triggerMessageId?{triggerMessageId}:{}),...(channelId?{channelId,originChannelMessageId,messageMaterialGrants:materialGrants}:{})}})).result;
   }
   mutate(projectId,{clientId,kind,payload,actor={kind:'human',id:'local-user'},allowInactive=false},update){
     clientIdentity(clientId);const scopeId=actor.scopeId||'project:'+projectId,requestDigest=digest({kind,payload,actor});

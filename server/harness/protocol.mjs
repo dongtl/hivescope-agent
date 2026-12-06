@@ -1,5 +1,5 @@
 const types = new Set(['request', 'response', 'activity', 'tool_request', 'tool_response', 'approval_request', 'approval_closed', 'question_request', 'question_closed', 'error']);
-const activityKinds = new Set(['session.opened', 'session.restored', 'session.idle', 'session.interrupted', 'session.failed', 'tool.started', 'tool.finished', 'model.started', 'model.finished', 'message.completed', 'native.event']);
+const activityKinds = new Set(['session.opened', 'session.restored', 'session.idle', 'session.interrupted', 'session.failed', 'tool.started', 'tool.finished', 'model.queued', 'model.started', 'model.finished', 'message.completed', 'native.event']);
 const identifier = (value) => typeof value === 'string' && value.length > 0 && value.length <= 128 && !/[\x00-\x1f]/.test(value);
 const invalid = (code, message) => Object.assign(new Error(message), { code });
 

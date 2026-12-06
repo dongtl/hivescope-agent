@@ -30,12 +30,8 @@ function reduceEvents(previous, events, cursor = Infinity) {
     }
     const data = event.data || {}, agentId = data.agentId, activity = data.activity;
     if (agentId && (activity || event.kind === 'task.turn_settled')) {
-      const values = writable('activity'), current = {...values[agentId],at:next.at,eventId:event.eventId};
-      if (activity?.kind === 'model.started') current.modelActive = true;
-      if (activity?.kind === 'model.finished' || event.kind === 'task.turn_settled') current.modelActive = false;
-      if (activity?.kind === 'tool.started') current.tool = activity.data?.tool || 'tool';
-      if (activity?.kind === 'tool.finished' || event.kind === 'task.turn_settled') current.tool = null;
-      current.lastKind = activity?.kind || event.kind; values[agentId] = current;
+      const values = writable('activity');
+      values[agentId] = {...observeActivity(values[agentId], {...activity, kind: activity?.kind || event.kind, at: next.at}),eventId:event.eventId};
     }
     if ((data.fromTeamId || data.fromScopeId) && (data.toTeamId || data.toScopeId)) {
       if (!copied.has('signals')) { next.signals = [...previous.signals]; copied.add('signals'); }
@@ -71,3 +67,4 @@ export function currentExecutionView(snapshot){
   const view=projectExecution(emptyExecutionView(),{streamId:'execution:'+snapshot.execution.id,seq:1,timestamp:snapshot.execution.createdAt||0,data:{publicChanges:changes}});
   return {...view,seq:snapshot.headSeq,currentOnly:true};
 }
+import { observeActivity } from './work-activity.mjs';
