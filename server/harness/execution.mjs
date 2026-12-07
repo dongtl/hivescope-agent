@@ -17,9 +17,12 @@ import {projectChannelPath} from '../projects/channels.mjs';
 import {discussionReadTools} from '../core/discussion.mjs';
 import {authorizeNativeScope} from '../permissions/native-scope.mjs';
 import {recordNativeEffect,recordNativeStop} from '../permissions/effects.mjs';
-export function createExecutionHarness(runtime, { dataDir, models, gates, verifiers, config, adapterFactory, pollMs, clock, turnTimeoutMs, capability,blobs } = {}) {
+import {embeddedPermissionHost} from '../permissions/embedded.mjs';
+import {harnessBoundary} from './configuration.mjs';
+export function createExecutionHarness(runtime, { dataDir, models, gates, verifiers, config, permissions, adapterFactory, pollMs, clock, turnTimeoutMs, capability,blobs } = {}) {
   if (!runtime.artifacts) attachArtifacts(runtime, { dataDir, verifiers,blobs });
   config={...runtime.artifacts.blobs.policy.budgets(),...config,...(turnTimeoutMs!==undefined?{turnTimeoutMs}:{}),fileIOTimeoutMs:runtime.artifacts.blobs.policy.policy.operationTimeoutMs};
+  const boundary=harnessBoundary({dataDir,config,permissions,capability});config=boundary.config;
   const grants = new Map();
   const resolve = context => runtime.actorFor(context);
   const scopeRepository = { async get(scopeId, context = {}) {
@@ -28,13 +31,15 @@ export function createExecutionHarness(runtime, { dataDir, models, gates, verifi
     try {
       resolve({ scopeId, activationId: context.activationId }); runtime.assertFence(runtime.read(item.executionId), item.fence);
       const conversationId=runtime.read(item.executionId).execution.conversationId;
-      if(conversationId&&runtime.permissions){const policy=runtime.permissions.assertReady(conversationId);if(item.permissionRevision!==policy.revision)fail('PERMISSION_CHANGED');}
+      if(boundary.permissionMode==='conversation'){if(!conversationId||!runtime.permissions)fail('PERMISSIONS_NOT_CONNECTED');const policy=runtime.permissions.assertReady(conversationId);if(item.permissionRevision!==policy.revision)fail('PERMISSION_CHANGED');}
       item.workspace?.assertCurrent();
       if(item.projectContext)runtime.projects.contexts.assertCurrent(item.projectContext.ref);
+      const task=runtime.read(item.executionId).tasks.find(t=>t.id===item.fence.taskId);
+      if(context.tool&&!['document.read','file.read','file.list'].includes(context.tool)&&task?.reviewedToolCalls?.some(r=>r.taskVersion===task.taskVersion&&r.name===context.tool&&r.digest===digest({tool:context.tool,args:context.args})))fail('OPERATION_ALREADY_REVIEWED','This task operation was already reviewed. Revise the task for an intentional repeat.');
       if (context.tool === 'file.read') await item.ensureSource(context.args?.path);
       runtime.assertFence(runtime.read(item.executionId), item.fence); return item.grant;
     }
-    catch { return undefined; }
+    catch(error) { if(error.code==='OPERATION_ALREADY_REVIEWED')throw error; return undefined; }
   } };
   const commands = runtime.toolCommands(resolve);
   commands['hive.submitCandidate'] = async (args, context) => {
@@ -81,30 +86,27 @@ export function createExecutionHarness(runtime, { dataDir, models, gates, verifi
     const item=grants.get(session.activationId);if(!item||item.grant.id!==session.scopeId||session.requestId&&session.requestId!==item.fence.attemptId)fail('APPROVAL_SCOPE_MISMATCH');
     const snapshot=runtime.read(item.executionId),task=snapshot.tasks.find(t=>t.id===item.fence.taskId),agent=snapshot.agents.find(a=>a.id===session.agentId&&a.activationId===session.activationId);
     if(!agent||!task)fail('APPROVAL_SCOPE_MISMATCH');
-    const assertCurrent=()=>{if(snapshot.execution.conversationId&&runtime.permissions)runtime.permissions.assertReady(snapshot.execution.conversationId);runtime.assertFence(runtime.read(item.executionId),item.fence);item.workspace?.assertCurrent();if(item.projectContext)runtime.projects.contexts.assertCurrent(item.projectContext.ref);};
-    const assertModelSourceCurrent=()=>{const s=runtime.read(item.executionId),t=s.tasks.find(t=>t.id===item.fence.taskId);if(!t||t.taskVersion!==item.fence.taskVersion||t.attemptId!==item.fence.attemptId||t.held||['cancelled','unknown','paused'].includes(t.status))fail('SCOPE_DENIED');item.workspace?.assertCurrent();if(item.projectContext)runtime.projects.contexts.assertCurrent(item.projectContext.ref);};
-    const workingDirectory=item.workspace?.root||dirname(item.grant.writeRoot),readOnly=['team_chat','discussion'].includes(task.purpose);
+    const assertPermission=()=>{if(boundary.permissionMode==='conversation'){if(!snapshot.execution.conversationId||!runtime.permissions)fail('PERMISSIONS_NOT_CONNECTED');if(runtime.permissions.assertReady(snapshot.execution.conversationId).revision!==item.permissionRevision)fail('PERMISSION_CHANGED');}};
+    const assertCurrent=()=>{assertPermission();runtime.assertFence(runtime.read(item.executionId),item.fence);item.workspace?.assertCurrent();if(item.projectContext)runtime.projects.contexts.assertCurrent(item.projectContext.ref);};
+    const assertModelSourceCurrent=()=>{assertPermission();const s=runtime.read(item.executionId),t=s.tasks.find(t=>t.id===item.fence.taskId);if(!t||t.taskVersion!==item.fence.taskVersion||t.attemptId!==item.fence.attemptId||t.held||['cancelled','unknown','paused'].includes(t.status))fail('SCOPE_DENIED');item.workspace?.assertCurrent();if(item.projectContext)runtime.projects.contexts.assertCurrent(item.projectContext.ref);};
+    const workingDirectory=item.workspace?.root||dirname(item.grant.writeRoot),readOnly=['team_chat','discussion','discussion_summary','project_coordination'].includes(task.purpose);
     return {conversationId:snapshot.execution.conversationId,executionId:item.executionId,taskId:task.id,agentId:agent.id,activationId:session.activationId,scopeId:session.scopeId,workingDirectory,readOnly,assertCurrent,assertModelSourceCurrent,fence:item.fence,nativeWritableRoots:readOnly?[]:[item.grant.writeRoot,...(item.workspace?[item.workspace.root]:[])],
-      authorizeNative:call=>{const t=runtime.read(item.executionId).tasks.find(t=>t.id===task.id);if(t.reviewedNativeCalls?.some(r=>r.name===call.name&&r.argsDigest===digest(call.args)))return {kind:'deny',reason:'This task operation was already reviewed. Start a new task for an intentional repeat.'};return authorizeNativeScope({main:false,readOnly,preset:snapshot.execution.conversationId&&runtime.permissions?runtime.permissions.state(snapshot.execution.conversationId).preset:config.permissionPreset||'workspace-write',workingDirectory,toolIds:item.grant.toolIds,allowCommands:item.workspace?item.workspace.allowCommands:true,readRoots:[workingDirectory,item.grant.writeRoot,...Object.values(item.grant.readRoots)].filter(x=>typeof x==='string'),writeRoots:[item.grant.writeRoot,...(item.workspace?[item.workspace.root]:[])],readOnlyRoots:[item.grant.readRoots.source]},call);}};
+      authorizeNative:call=>{const t=runtime.read(item.executionId).tasks.find(t=>t.id===task.id);if(t.reviewedNativeCalls?.some(r=>r.name===call.name&&r.argsDigest===digest(call.args)))return {kind:'deny',reason:'This task operation was already reviewed. Start a new task for an intentional repeat.'};return authorizeNativeScope({main:false,readOnly,preset:boundary.permissionMode==='conversation'?runtime.permissions.state(snapshot.execution.conversationId).preset:config.permissionPreset||'workspace-write',workingDirectory,toolIds:item.grant.toolIds,allowCommands:item.workspace?item.workspace.allowCommands:true,readRoots:[workingDirectory,item.grant.writeRoot,...Object.values(item.grant.readRoots)].filter(x=>typeof x==='string'),writeRoots:[item.grant.writeRoot,...(item.workspace?[item.workspace.root]:[])],readOnlyRoots:[item.grant.readRoots.source]},call);}};
   };
+  const embedded=embeddedPermissionHost({runtime,resolveOwner:resolvePermissionOwner,provider:boundary.permissionProvider,preset:config.permissionPreset,approvalTimeoutMs:config.approvalTimeoutMs,turnTimeoutMs:config.turnTimeoutMs});
   const permissionHost=Object.fromEntries(['context','catalog','applied','authorize','request','question','delivered','nativeEffect','stopped'].map(method=>[method,async(...args)=>{
     if(method==='stopped')return recordNativeStop({runtime},args[0]);
     // Catalog discovery is metadata, including during an idle official session restore.
     if(method==='catalog'){
       const ref=args[0],executionId=runtime.repository.scopeExecutionId(ref.scopeId);if(!executionId)fail('APPROVAL_SCOPE_MISMATCH');
       const s=runtime.read(executionId);if(!s.agents.some(a=>a.id===ref.agentId&&a.activationId===ref.activationId&&a.scopeId===ref.scopeId))fail('APPROVAL_SCOPE_MISMATCH');
-      if(s.execution.conversationId)runtime.permissions?.catalog(s.execution.conversationId,args[1]);return;
+      if(boundary.permissionMode==='conversation'){if(!s.execution.conversationId||!runtime.permissions)fail('PERMISSIONS_NOT_CONNECTED');runtime.permissions.catalog(s.execution.conversationId,args[1]);}else await embedded.catalog(ref,args[1]);return;
     }
     if(method==='nativeEffect'&&args[1].name.startsWith('mcp__hive__'))return;
     const owner=await resolvePermissionOwner(args[0]);
-    if(!owner.conversationId){
-      if(['context','authorize','request','question'].includes(method))owner.assertCurrent();
-      if(method==='context')return {...owner,preset:owner.readOnly?'read-only':config.permissionPreset||'workspace-write',revision:0,assertModelCurrent:owner.assertModelSourceCurrent};
-      if(method==='authorize')return owner.authorizeNative(args[1]);
-      if(method==='request')return {outcome:'rejected'};
-      if(method==='question')return {cancelled:true};
+    if(boundary.permissionMode==='embedded'){
       if(method==='nativeEffect')return recordNativeEffect({runtime},args[0],args[1]);
-      return;
+      return embedded[method](...args);
     }
     if(!runtime.permissions)fail('PERMISSIONS_NOT_CONNECTED');
     if(method==='request'||method==='question'){
@@ -113,9 +115,10 @@ export function createExecutionHarness(runtime, { dataDir, models, gates, verifi
     return runtime.permissions.host(resolvePermissionOwner)[method](...args);
   }]));
   const modelHost={acquire:({id,signal,context})=>models.acquire(id,{signal,runId:context?.executionId,priority:'background'})};
-  const adapter = adapterFactory ? adapterFactory({ toolHost,permissionHost,modelHost }) : createDeepSeekAdapter({ dataRoot: join(dataDir, 'core/sessions'), config, toolHost,permissionHost:config.permissions?permissionHost:undefined,modelHost });
+  const adapter = adapterFactory ? adapterFactory({ toolHost,permissionHost,modelHost,config,profile:boundary.profile,permissionMode:boundary.permissionMode }) : createDeepSeekAdapter({ dataRoot: join(dataDir, 'core/sessions'), config, toolHost,permissionHost:config.permissions?permissionHost:undefined,modelHost });
   async function prepareActivation({ executionId, agent, task, fence,signal }) {
-    if (capability) { const result = capability({ refresh: true }); if (!result.ready) fail(result.code || 'CAPABILITY_NOT_READY', result.issue); }
+    if(boundary.permissionMode==='conversation'&&!runtime.permissions)fail('PERMISSIONS_NOT_CONNECTED');
+    const readiness=boundary.readiness({refresh:true});
     const s = runtime.read(executionId), scope = s.scopes.find(x => x.id === task.scopeId);
     const folder = join(dataDir, 'core/workspaces', fence.attemptId), source = join(folder, 'source'), candidate = join(folder, 'candidate');
     await mkdir(source, { recursive: true }); await mkdir(candidate, { recursive: true });
@@ -148,10 +151,10 @@ export function createExecutionHarness(runtime, { dataDir, models, gates, verifi
       }
       return entries.size ? [...entries.values()].sort((a, b) => a.name.localeCompare(b.name)) : undefined;
     }
-    grants.set(agent.activationId, { executionId, fence, permissionRevision:s.execution.conversationId&&runtime.permissions?runtime.permissions.assertReady(s.execution.conversationId).revision:undefined, sources,workspace, projectContext, projectChannel, ensureSource, baseVersions: task.publicationBaseVersions || Object.fromEntries(s.artifacts.map(a => [a.path, a.version])), grant: { id: scope.id, activationId: agent.activationId,...localTools, readRoots: { source,...localTools.readRoots }, writeRoot: candidate, candidateRef: fence.attemptId, toolIds: scope.toolIds.filter(tool => (!['team_chat','discussion'].includes(task.purpose) || discussionReadTools.includes(tool)) && (tool !== 'test.run' || Object.keys(programs).length)), verifiers: programs, listMaterials,...reader,readDocument:async args=>(await localTools.readWorkspaceDocument?.(args))??reader.readDocument(args),filePolicy:runtime.artifacts.blobs.policy,fileTransfers:runtime.artifacts.blobs.transfers,assertCurrent:()=>{workspace?.assertCurrent();runtime.assertFence(runtime.read(executionId),fence);} } });
+    grants.set(agent.activationId, { executionId, fence, readiness, permissionRevision:boundary.permissionMode==='conversation'?runtime.permissions?.assertReady(s.execution.conversationId).revision:undefined, sources,workspace, projectContext, projectChannel, ensureSource, baseVersions: task.publicationBaseVersions || Object.fromEntries(s.artifacts.map(a => [a.path, a.version])), grant: { id: scope.id, activationId: agent.activationId,...localTools, readRoots: { source,...localTools.readRoots }, writeRoot: candidate, candidateRef: fence.attemptId, toolIds: scope.toolIds.filter(tool => (!['team_chat','discussion'].includes(task.purpose) || discussionReadTools.includes(tool)) && (tool !== 'test.run' || Object.keys(programs).length)), verifiers: programs, listMaterials,...reader,readDocument:async args=>(await localTools.readWorkspaceDocument?.(args))??reader.readDocument(args),filePolicy:runtime.artifacts.blobs.policy,fileTransfers:runtime.artifacts.blobs.transfers,assertCurrent:()=>{workspace?.assertCurrent();runtime.assertFence(runtime.read(executionId),fence);} } });
   }
   const instructions = 'Execute the assigned task and deliver its actual output. Use the HiveScope MCP tools for durable organization, messages, sharing and independently verified publication. Native SDK tools, native subagents and jobs remain available under this task role and the current permission preset; a native helper stays within an assigned branch and does not replace registered business dependencies. Work on the authorized project and supplied materials. Task IDs, team IDs, material refs and acceptance contracts are already present in this input or returned receipts; do not inspect the HiveScope installation or its databases to discover API arguments. Use hive.delegate kind=team with parentId=context.team.id,name,goal,inputs,operationId; kind=task with teamId from receipt.result.teamId,title,goal,dependencyIds,inputs,capabilities,writeHints,acceptance,operationId. Choose only useful independent branches; a leaf implements its assigned deliverable and need not create more teams. Delegate the exact localWorkspace.ref to each project branch. Task capabilities must be a subset of the team grant. Pick the matching original tests and verifier for each branch; do not invent verifier IDs. hive.request takes flat commandKind and command fields, not a nested payload. For messages use commandKind=team.message,teamId,text,operationId. Cross-team collaboration requests and versioned responses coordinate real changes; a blocking request yields to the receiving team. file.read/list use logical source, candidate or workspace namespaces; native tools use paths inside the current private project directory. Write output to candidate or the connected private copy. hive.submitCandidate collects actual files and private workspace changes; receipt.result.status=published is the proof of delivery. Read rejected checker evidence and fix files before resubmitting (max 3 failures). Draft acceptance leaves results unverified; provisional drafting requires settled producer refs and an explicit grant and cannot satisfy verified dependencies. Return after registering independent tasks rather than polling them. After dependencies return, integrate their exact artifact refs and submit final output. Never claim completed work without verified publication.';
-  const executor = attachExecutor(runtime, { adapter, models, processGate: gates.processes, toolGate: gates.tools, pollMs, clock, turnTimeoutMs:turnTimeoutMs??config.turnTimeoutMs??180000, prepareActivation, buildInput: ({ agent, task, context }) => {
+  const executor = attachExecutor(runtime, { adapter, models, processGate: gates.processes, toolGate: gates.tools, pollMs, clock, turnTimeoutMs:turnTimeoutMs??config.turnTimeoutMs??180000, prepareActivation,validateSession:({session,agent})=>boundary.validateSession(session,grants.get(agent.activationId)?.readiness), buildInput: ({ agent, task, context }) => {
     const { inputs, ...currentTask } = task, sources = grants.get(agent.activationId)?.sources || [];
     const peerInstructions = ' Peer request payloads: collaboration.request {fromTeamId,toTeamId,requestKind:help|share|replan|split|handoff|clarify,message,evidenceRefs:[],blocking:boolean}; collaboration.respond {requestId,requestVersion,outcome:accepted|counter|rejected|escalated,message,evidenceRefs?}; scope.share {requestId,toScopeId,refs:[]} after receiver acceptance; team.message {teamId,text,replyTo?,recipientIds?:[exact member IDs],materialRefs?:[already-permitted refs]}. Use your own team as the request endpoint. For another execution in this project, use hive.request commandKind=project.request {to:{executionId,runtimeTeamId},requestKind,message,evidenceRefs,blocking}. Resolve an explicit binding from context.projectContext.teams or source/project-context.json; never guess another work endpoint. Respond with project.respond, share with project.share after acceptance, and fulfill only with verified helper output using project.fulfill. A blocking request yields this turn and resumes after an actual response/shared material; it cannot publish while waiting.';
     const coordination = task.purpose === 'coordination' ? ' This is a coordination turn, not a file delivery: respond to task.coordinationRequestId using the current context.requests version. When accepting a share, also explicitly share the accepted evidence to the peer scopeId listed in context.teams. A committed response/share receipt completes this coordination turn. Do not submit a candidate for it.' : task.purpose === 'team_chat' ? ' This is ordinary scoped team chat. Answer the user message in task.goal naturally using committed context and read-only sources. Your final text is recorded as this team reply. Business work may be paused or completed; do not claim to resume or complete it by chatting. No file writes or candidate submission are available for this chat turn.' : '';

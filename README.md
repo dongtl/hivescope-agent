@@ -26,6 +26,7 @@ Start a conversation, discuss an idea, add sources, or request a concrete delive
 - **Real local work:** select files or connect projects. Main-assistant and team attempts use independent copies. Commands, reviewed writeback and automatic writeback after acceptance have separate permissions.
 - **Human intervention:** continue chatting, answer a team, pause selected work, revise requirements and reconcile uncertain effects. A requested stop and a confirmed stop are separate facts.
 - **Observable collaboration:** inspect teams, members, tasks, requests, sources, outputs, diagnostics and event replay from the same conversation. History reconstructs recorded state without inventing missing events.
+- **Readable replies:** Markdown headings, lists, quotes, code blocks and GFM tables in model replies and team chat. Markdown file previews switch between rendered content and original source; long code and wide tables scroll within their pane.
 - **English and Chinese:** switch language without resetting native sessions, drafts or open inspectors. Fixed UI/system text is localized; original user/model text, files, identifiers and raw logs stay unchanged.
 
 ## Install

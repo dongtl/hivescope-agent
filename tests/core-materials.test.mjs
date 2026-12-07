@@ -19,7 +19,7 @@ test('source catalog lists authorized versions and hydrates only the requested m
     for (let i = 0; i < 2; i++) s.artifactVersions.push({ id: refs[i].id + '@1', artifactId: refs[i].id, artifactVersion: 1, digest: refs[i].digest, path: 'note-' + i + '.txt' });
   });
   const models = new ModelGate(1), gates = createResourceGates({ models }); let checked = false, failure, harness;
-  harness = createExecutionHarness(f.runtime, { dataDir: f.dataDir, models, gates, verifiers: new VerifierRegistry(), pollMs: 5, adapterFactory: ({ toolHost }) => ({
+  harness = createExecutionHarness(f.runtime, { dataDir: f.dataDir, models, gates, verifiers: new VerifierRegistry(),capability:()=>({ready:true,profile:'fixture'}), pollMs: 5, adapterFactory: ({ toolHost }) => ({
     async openSession(s) { return s; }, async resume(s) { return s; }, async checkpoint(s) { return s; }, async cancel() { return { state: 'interrupted', pendingEffects: [] }; }, async close() {},
     async *sendInput({ session, requestId, input }) {
       try {

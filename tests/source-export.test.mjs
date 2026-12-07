@@ -31,7 +31,7 @@ test('a Git checkout cannot fall back to untracked file enumeration when Git is 
 });
 
 test('clean source export rejects private paths, binaries and historical assets without reading their content',()=>{
- for(const path of ['.env','.env.example','.envrc','client-notes.pdf','notes/unpublished.txt','server/private.pdf','config/.env.local','data/hive.sqlite','.git/config','.worktrees/a/server.mjs','.venv/Lib/a.py','node_modules/react/index.js','docs/superpowers/spec.md','docs/model-chat.png','design/hivescope.pen','runtime/dsh.exe','keys/private.pem','../outside.txt','C:/Users/private.txt','/etc/passwd'])assert.equal(publishablePath(path),false,path);
+ for(const path of ['hivescope-backups/manifest.json','docs/hivescope-backups/bundle/manifest.json','examples/hivescope-backups/bundle/settings/files.json','.env','.env.example','.envrc','client-notes.pdf','notes/unpublished.txt','server/private.pdf','config/.env.local','data/hive.sqlite','.git/config','.worktrees/a/server.mjs','.venv/Lib/a.py','node_modules/react/index.js','docs/superpowers/spec.md','docs/model-chat.png','design/hivescope.pen','runtime/dsh.exe','keys/private.pem','../outside.txt','C:/Users/private.txt','/etc/passwd'])assert.equal(publishablePath(path),false,path);
  for(const path of ['README.md','README.zh-CN.md','LICENSE','NOTICE','config/env.example','examples/core-code-workspace/contract.md','server/main.mjs','shared/messages.mjs','shared/i18n.d.mts','shared/legacy-event-text.d.mts','tests/i18n.test.mjs','third_party/licenses/npm/react-19.3.1/LICENSE','docs/images/workspace-en.png'])assert.equal(publishablePath(path),true,path);
 });
 
@@ -41,7 +41,7 @@ test('actual Git archive omits secrets, private history, old assets and compiled
  try{
   git(['init','-q']);
   const {readFile}=await import('node:fs/promises');await writeFile(join(root,'.gitattributes'),await readFile('.gitattributes'));
-  for(const [name,body] of Object.entries({'README.md':'public','.env':'private fixture','data/session.txt':'private fixture','docs/superpowers/spec.md':'internal','docs/old.png':'unverified','design/a.pen':'unverified','dist/index.html':'compiled','docs/images/workspace-en.png':'known fixture','config/env.example':'DEEPSEEK_API_KEY='})){
+  for(const [name,body] of Object.entries({'hivescope-backups/bundle/manifest.json':'private fixture','docs/hivescope-backups/bundle/session.json':'private fixture','examples/hivescope-backups/bundle/settings/files.json':'private fixture','README.md':'public','.env':'private fixture','data/session.txt':'private fixture','docs/superpowers/spec.md':'internal','docs/old.png':'unverified','design/a.pen':'unverified','dist/index.html':'compiled','docs/images/workspace-en.png':'known fixture','config/env.example':'DEEPSEEK_API_KEY='})){
    await mkdir(join(root,name,'..'),{recursive:true});await writeFile(join(root,name),body);
   }
   git(['add','-f','.']);git(['-c','user.name=Test','-c','user.email=test@localhost','commit','-qm','fixture']);
@@ -56,3 +56,5 @@ test('source tar validation rejects unsafe archive paths and links',()=>{
  const archive=(path,type='0')=>{const head=Buffer.alloc(512);head.write(path);head.write('0000644\0',100);head.write('0000000\0',108);head.write('0000000\0',116);head.write('00000000000\0',124);head.fill(32,148,156);head.write(type,156);const sum=head.reduce((n,b)=>n+b,0);head.write(sum.toString(8).padStart(6,'0')+'\0 ',148);return Buffer.concat([head,Buffer.alloc(1024)]);};
  assert.throws(()=>readSourceTar(archive('../secret')),/unsafe/i);assert.throws(()=>readSourceTar(archive('.env')),/private|excluded/i);assert.throws(()=>readSourceTar(archive('readme','2')),/link|type/i);
 });
+
+test('default_backup_directories_are_git_ignored_at_any_data_root_depth',async()=>{const root=await mkdtemp(join(tmpdir(),'hive-backup-ignore-'));const git=args=>execFileSync('git',['-c','core.bare=false',...args],{cwd:root,windowsHide:true,encoding:'utf8'});try{git(['init','-q']);const {readFile}=await import('node:fs/promises');await writeFile(join(root,'.gitignore'),await readFile('.gitignore'));for(const path of ['hivescope-backups/bundle/manifest.json','docs/hivescope-backups/bundle/session.json','examples/hivescope-backups/bundle/settings/files.json']){await mkdir(join(root,path,'..'),{recursive:true});await writeFile(join(root,path),'private synthetic placeholder');assert.match(git(['check-ignore',path]),/hivescope-backups/);}}finally{const safe=relative(resolve(tmpdir()),resolve(root));assert.ok(safe.startsWith('hive-backup-ignore-')&&!safe.includes('..')&&!safe.includes('/')&&!safe.includes('\\'));await rm(root,{recursive:true,force:true});}});

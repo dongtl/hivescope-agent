@@ -65,3 +65,49 @@ test('recovery_repairs_running_with_all_verified_tasks_done_without_reexecuting_
 test('resuming_cancelled_business_does_not_turn_cancelled_tasks_into_running_work',async t=>{
  const f=await startFixture(t);await f.command('control.cancel',{executionId:f.executionId,target:{kind:'execution',id:f.executionId}});await Promise.all(f.runtime.pendingControls||[]);await f.command('control.resume',{executionId:f.executionId,target:{kind:'execution',id:f.executionId}});assert.equal(f.runtime.read(f.executionId).tasks[0].status,'cancelled');assert.equal(f.runtime.read(f.executionId).execution.status,'cancelled');
 });
+
+test('cancelled_prerequisite_blocks_its_consumers_with_an_actionable_cause',async t=>{
+ const f=await startFixture(t),root=f.runtime.read(f.executionId).tasks[0];
+ await f.command('task.delegate',work(f.executionId,f.queen.teamId,{taskId:'child',parentTaskId:root.id}));
+ f.runtime.update(f.executionId,{kind:'fixture.wait'},s=>{s.tasks.find(x=>x.id===root.id).status='waiting_dependencies';});
+ await f.command('control.cancel',{executionId:f.executionId,target:{kind:'task',id:'child',exact:true}});await Promise.all(f.runtime.pendingControls||[]);
+ let s=f.runtime.read(f.executionId),parent=s.tasks.find(x=>x.id===root.id);
+ assert.equal(s.execution.status,'needs_attention');assert.equal(parent.status,'blocked');assert.equal(parent.reason,'DEPENDENCY_CANCELLED');assert.deepEqual(parent.dependencyBlock.taskIds,['child']);
+ await f.runtime.reconcileExecution(f.executionId);s=f.runtime.read(f.executionId);assert.equal(s.execution.status,'needs_attention');assert.equal(s.tasks.find(x=>x.id==='child').status,'cancelled');
+ await f.command('execution.revise',{executionId:f.executionId,taskIds:['child'],goal:'Explicitly replace the cancelled attempt'});await Promise.all(f.runtime.pendingControls||[]);
+ await f.command('control.resume',{executionId:f.executionId,target:{kind:'task',id:'child',exact:true}});
+ s=f.runtime.read(f.executionId);parent=s.tasks.find(x=>x.id===root.id);assert.equal(s.execution.status,'running');assert.equal(parent.status,'waiting_dependencies');assert.equal(parent.dependencyBlock,undefined);assert.notEqual(parent.reason,'DEPENDENCY_CANCELLED');
+});
+
+test('cancelled_prerequisite_attention_keeps_independent_branches_progressing',async t=>{
+ const f=await startFixture(t),root=f.runtime.read(f.executionId).tasks[0];
+ await f.command('task.delegate',work(f.executionId,f.queen.teamId,{taskId:'cancelled-input'}));
+ await f.command('task.delegate',work(f.executionId,f.queen.teamId,{taskId:'middle',dependencyIds:['cancelled-input']}));
+ f.runtime.update(f.executionId,{kind:'fixture.wait'},s=>{s.tasks.find(x=>x.id===root.id).status='waiting_dependencies';s.tasks.find(x=>x.id===root.id).dependencyIds=['middle'];});
+ await f.command('task.delegate',work(f.executionId,f.queen.teamId,{taskId:'independent'}));
+ await f.command('control.cancel',{executionId:f.executionId,target:{kind:'task',id:'cancelled-input',exact:true}});await Promise.all(f.runtime.pendingControls||[]);
+ let s=f.runtime.read(f.executionId);assert.equal(s.execution.status,'running');assert.deepEqual(s.tasks.find(x=>x.id===root.id).dependencyBlock.taskIds,['cancelled-input']);assert.equal(s.tasks.find(x=>x.id==='independent').status,'ready');
+ f.runtime.update(f.executionId,{kind:'fixture.complete'},s=>{s.tasks.find(x=>x.id==='independent').status='done';s.tasks.find(x=>x.id==='independent').outputVerified=true;});
+ assert.equal(f.runtime.read(f.executionId).execution.status,'needs_attention');
+});
+
+test('restart_detects_legacy_waiting_consumers_of_cancelled_prerequisites',async t=>{
+ const f=await startFixture(t),root=f.runtime.read(f.executionId).tasks[0];await f.command('task.delegate',work(f.executionId,f.queen.teamId,{taskId:'legacy-child',parentTaskId:root.id}));
+ const s=f.runtime.read(f.executionId);for(const task of s.tasks){const old={...task,status:task.id==='legacy-child'?'cancelled':'waiting_dependencies',nativeStopConfirmed:true};f.repository.db.prepare('UPDATE core_entities SET body=? WHERE streamId=? AND kind=? AND id=?').run(JSON.stringify(old),'execution:'+f.executionId,'task',task.id);}
+ f.repository.snapshots.clear();await f.runtime.reconcileExecution(f.executionId);const repaired=f.runtime.read(f.executionId);assert.equal(repaired.execution.status,'needs_attention');assert.equal(repaired.tasks.find(t=>t.id===root.id).reason,'DEPENDENCY_CANCELLED');assert.deepEqual(repaired.tasks.find(t=>t.id===root.id).cancelledDependencyIds,['legacy-child']);
+});
+
+test('pausing_and_resuming_a_dependency_block_preserves_its_original_wait_reason',async t=>{
+ const f=await startFixture(t),root=f.runtime.read(f.executionId).tasks[0];await f.command('task.delegate',work(f.executionId,f.queen.teamId,{taskId:'pause-child',parentTaskId:root.id}));f.runtime.update(f.executionId,{kind:'fixture.wait'},s=>{const p=s.tasks.find(x=>x.id===root.id);p.status='waiting_dependencies';p.reason='waiting for delegated work';});
+ await f.command('control.cancel',{executionId:f.executionId,target:{kind:'task',id:'pause-child',exact:true}});await Promise.all(f.runtime.pendingControls||[]);
+ await f.command('control.pause',{executionId:f.executionId,target:{kind:'task',id:root.id,exact:true}});await Promise.all(f.runtime.pendingControls||[]);await f.command('control.resume',{executionId:f.executionId,target:{kind:'task',id:root.id,exact:true}});
+ await f.command('execution.revise',{executionId:f.executionId,taskIds:['pause-child'],goal:'Explicit retry'});await Promise.all(f.runtime.pendingControls||[]);await f.command('control.resume',{executionId:f.executionId,target:{kind:'task',id:'pause-child',exact:true}});
+ const parent=f.runtime.read(f.executionId).tasks.find(t=>t.id===root.id);assert.equal(parent.status,'waiting_dependencies');assert.equal(parent.reason,'waiting for delegated work');assert.equal(parent.dependencyBlock,undefined);
+});
+
+test('restart_repairs_cancelled_dependencies_in_legacy_attention_work_too',async t=>{
+ const f=await startFixture(t),root=f.runtime.read(f.executionId).tasks[0];await f.command('task.delegate',work(f.executionId,f.queen.teamId,{taskId:'attention-child',parentTaskId:root.id}));
+ const s=f.runtime.read(f.executionId);for(const task of s.tasks){const old={...task,status:task.id==='attention-child'?'cancelled':'waiting_dependencies',nativeStopConfirmed:true};f.repository.db.prepare('UPDATE core_entities SET body=? WHERE streamId=? AND kind=? AND id=?').run(JSON.stringify(old),'execution:'+f.executionId,'task',task.id);}
+ f.repository.db.prepare('UPDATE core_entities SET body=? WHERE streamId=? AND kind=? AND id=?').run(JSON.stringify({...s.execution,status:'needs_attention'}),'execution:'+f.executionId,'execution',f.executionId);f.repository.snapshots.clear();
+ await f.runtime.reconcileExecution(f.executionId);const repaired=f.runtime.read(f.executionId);assert.equal(repaired.execution.status,'needs_attention');assert.equal(repaired.tasks.find(t=>t.id===root.id).reason,'DEPENDENCY_CANCELLED');assert.deepEqual(repaired.tasks.find(t=>t.id===root.id).cancelledDependencyIds,['attention-child']);
+});

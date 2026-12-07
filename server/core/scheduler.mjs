@@ -1,5 +1,6 @@
+import {requiresTaskRevision,revisionRequiredReason} from './effects.mjs';
 import { assertRefs } from './scopes.mjs';
-import {provisionalInputReady,draftDependenciesReady} from './provisional.mjs';
+import {provisionalInputReady,draftDependenciesReady,verifiedDeliveryReady} from './provisional.mjs';
 export function effectiveInputs(snapshot, task) {
   const scope = snapshot.scopes.find(s => s.id === task.scopeId);
   if (task.purpose === 'team_chat') return task.chatMaterialRefs!==undefined ? task.chatMaterialRefs : scope?.readRefs || [];
@@ -16,17 +17,18 @@ export function inputLineageReady(snapshot, task, inputs = task.inputs) {
     if (ref.kind !== 'artifact') return true;
     const material = snapshot.artifactVersions.find(v => v.artifactId === ref.id && v.artifactVersion === ref.version && v.digest === ref.digest);
     const producer = material?.taskId && snapshot.tasks.find(t => t.id === material.taskId);
-    return !producer || producer.id === task.id || (producer.status === 'done' && producer.outputVerified !== false && (!material.inputDigest || material.inputDigest === producer.inputDigest));
+    return !producer || producer.id === task.id || (verifiedDeliveryReady(producer) && (!material.inputDigest || material.inputDigest === producer.inputDigest));
   });
 }
 export function dependencyReady(task, tasks) {
-  return task.dependencyIds.every(id => tasks.some(t => t.id === id && t.status === 'done' && t.outputVerified !== false));
+  return task.dependencyIds.every(id => tasks.some(t => t.id === id && verifiedDeliveryReady(t)));
 }
 export function taskDispatchReadiness(snapshot,task,reserved=new Set()) {
  let reason='independent work is ready';
  const scope=snapshot.scopes.find(s=>s.id===task.scopeId),team=snapshot.teams.find(t=>t.id===task.teamId);
  let ready=!task.held&&(team?.status==='active'||(team&&['team_chat','project_coordination'].includes(task.purpose)))&&draftDependenciesReady(snapshot,task);
  if(!ready)reason=task.held?'paused branch':'waiting for dependencies or team';
+ if(requiresTaskRevision(task)){ready=false;reason=revisionRequiredReason;}
  try{assertRefs(scope,effectiveInputs(snapshot,task));if(task.capabilities.some(c=>!scope.toolIds.includes(c))){ready=false;reason='required tool is outside grant';}}
  catch{ready=false;reason='dependency material is missing a shared grant';}
  if(task.purpose!=='team_chat'&&!inputLineageReady(snapshot,task,effectiveInputs(snapshot,task))){ready=false;reason='consumed material producer changed; waiting for a newly shared version';}

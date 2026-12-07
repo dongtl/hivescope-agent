@@ -2,7 +2,7 @@ const fields = {
   execution: 'id conversationId locale goal mode status reason attentionTaskIds createdAt finishedAt version',
   team: 'id name description projectTeamId parentId leadId scopeId status createdAt version',
   agent: 'id name role observedNative nativeSessionId parentNativeSessionId parentAgentId nativeRootAgentId nativeStatus lastObservedAt projectMemberId teamId status taskId createdAt retiredAt retiredReason lostAt reason version',
-  task: 'id teamId title goal status purpose chatMessageId provisionalInputs locale humanRequestId reason finishReason taskVersion ownerId preferredAgentId dependencyIds held outputVerified nativeStopConfirmed acceptance artifactRefs createdAt startedAt finishedAt version',
+  task: 'id teamId title goal status purpose chatMessageId provisionalInputs locale humanRequestId reason finishReason taskVersion ownerId preferredAgentId dependencyIds cancelledDependencyIds held outputVerified nativeStopConfirmed acceptance artifactRefs createdAt startedAt finishedAt version',
   request: 'id external projectRequestId requestVersion sourceTaskId fromTeamId toTeamId requestKind message status rounds blocking question evidenceRefs response createdAt version',
   artifact: 'id path version digest size taskId candidateId inputDigest verified status verificationId publishedAt workspaceDelta',
   artifactVersion: 'id path version artifactId artifactVersion digest size taskId candidateId inputDigest verified status verificationId publishedAt workspaceDelta',

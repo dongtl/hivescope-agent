@@ -8,6 +8,12 @@
       "zh": "docs/unified-hive.md"
     },
     {
+      "id": "original-task-validation",
+      "title": "原任务完整验证 / Original task validation",
+      "en": "docs/en/original-task-validation.md",
+      "zh": "docs/original-task-validation.md"
+    },
+    {
       "id": "unified-hive-validation",
       "title": "蜂巢体验验收 / Hive validation",
       "en": "docs/en/unified-hive-validation.md",

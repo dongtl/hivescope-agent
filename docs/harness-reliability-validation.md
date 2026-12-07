@@ -1,4 +1,6 @@
-# Harness 权限、蜂群协作与运行结算验证
+#> 验证范围更正：本文的复杂任务是独立 QA 对话中的案例，不是用户后来检查的原始失败执行；该现场的修复与完整复验见 [原任务验证](original-task-validation.md)。
+
+ Harness 权限、蜂群协作与运行结算验证
 
 [English](en/harness-reliability-validation.md) · [文档](README.md)
 

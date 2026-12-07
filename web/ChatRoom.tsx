@@ -1,3 +1,4 @@
+import {Markdown} from './Markdown';
 import { tr, useLocale, getLocale, systemText, formatClock } from "./i18n";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { ArrowDown, ArrowRight, CheckCheck, CirclePause, Crown, Hash, History, MessagesSquare, Radio, Send, UsersRound, } from 'lucide-react';
@@ -274,7 +275,7 @@ export function ChatRoom({ r, events, openRequests, channel, select, replay, }: 
                     </div>
                     <div className="chat-text">
                       {kinds[String(d.purpose)] && (<small>{kinds[String(d.purpose)]}</small>)}
-                      {String(d.text ?? e.message)}
+                      {human?String(d.text ?? e.message):<Markdown text={String(d.text ?? e.message)}/>}
                     </div>
                     <div className="message-foot">
                       {typeof d.requestId === 'string' && (<button onClick={() => openRequests(d.requestId as string)}>{tr("View collaboration request")}<ArrowRight size={11}/>

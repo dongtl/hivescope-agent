@@ -7,13 +7,13 @@ import { createToolHost } from '../server/tools/host.mjs';
 import { toolWorkspace } from './helpers/tool-workspace.mjs';
 
 const sdk = await import('../server/harness/deepseek.mjs').catch(() => null);
-async function setup(t, config = {}, observeProcess = () => {}, prepareRoot) {
+async function setup(t, config = {}, observeProcess = () => {}, prepareRoot, permissionHost) {
   assert.ok(sdk, 'persistent adapter must exist');
   const parent = resolve('data/qa/session-tests');
   await mkdir(parent, { recursive: true });
   const dataRoot = await mkdtemp(join(parent, 'case-'));
   await prepareRoot?.(dataRoot);
-  const adapter = sdk.createDeepSeekAdapter({ config, dataRoot, toolHost: { invoke() { throw Error('not used by wire fixture'); }, pending() { return []; } } }, {
+  const adapter = sdk.createDeepSeekAdapter({ config, dataRoot, permissionHost, toolHost: { invoke() { throw Error('not used by wire fixture'); }, pending() { return []; } } }, {
     spawnProcess(_file, _args, options) { const child = spawn(process.execPath, [resolve('tests/fixtures/session-transport.mjs'), ...(config.fixtureArgs ?? [])], { windowsHide: true, stdio: ['pipe', 'pipe', 'pipe'] }); observeProcess(child, options); return child; },
   });
   t.after(async () => { await adapter.close(); await rm(dataRoot, { recursive: true, force: true }); });
@@ -46,6 +46,7 @@ test('cancel_is_read_while_run_is_blocked', async (t) => {
 test('resume_missing_session_fails', async (t) => {
   const adapter = await setup(t);
   const session = await adapter.openSession({ agentId: 'worker-1', activationId: 'act-1', scopeId: 'scope-1' });
+  await collect(adapter.sendInput({session,requestId:'persisted-before-missing-check',input:'persist this session'}));
   await adapter.closeSession(session);
   await assert.rejects(adapter.resume(session), { code: 'SESSION_MISSING' });
 });
@@ -134,6 +135,7 @@ test('native_handshake_must_match_identity_profile_and_saved_versions', async (t
   await assert.rejects(wrongProfile.openSession(identity), { code: 'SESSION_COMPATIBILITY_CHANGED' });
   const changedVersion = await setup(t, { fixtureArgs: ['--resume-ok', '--changed-resume-version'] });
   const session = await changedVersion.openSession(identity);
+  await collect(changedVersion.sendInput({session,requestId:'persisted-before-version-check',input:'persist this session'}));
   await changedVersion.checkpoint(session);
   await assert.rejects(changedVersion.resume(session), { code: 'SESSION_COMPATIBILITY_CHANGED' });
 });
@@ -227,4 +229,46 @@ test('default_native_activity_is_not_cut_off_by_the_file_transfer_deadline',asyn
  await adapter.cancel({session,requestId:'long-native-activity'});
  assert.equal(await rest,'INTERRUPTED','An application cancellation, not the unrelated file timeout, must end a default native input');
  t.mock.timers.reset();
+});
+
+
+function barrier(){let entered,release;const ready=new Promise(r=>entered=r),wait=new Promise(r=>release=r);return {ready,release,enter:()=>{entered();return wait;}};}
+async function permissionSession(t,{stage,context,applied,flags=[]}={}){
+ const gate=barrier(),wire=[],contexts=[];let held=false;
+ const config={permissions:true,fixtureArgs:['--permissions','--resume-ok',...flags]};
+ const adapter=await setup(t,config,child=>{
+   config.fixtureArgs=['--permissions','--resume-ok'];
+   const write=child.stdin.write.bind(child.stdin);child.stdin.write=(packet,...args)=>{const p=JSON.parse(String(packet)).payload;wire.push(p);if(stage==='permissions'&&p.op==='permissions'&&!held){held=true;void gate.enter().then(()=>{if(!child.stdin.destroyed)write(packet,...args);});return true;}return write(packet,...args);};
+ },undefined,{context:async value=>{contexts.push(value);if(stage==='context'&&!held){held=true;await gate.enter();}return context?context(value):{preset:'workspace-write',revision:0};},applied:async(...args)=>{if(stage==='applied'&&!held){held=true;await gate.enter();}await applied?.(...args);}});
+ const session=await adapter.openSession({agentId:'worker-1',activationId:'permission-admission',scopeId:'scope-1'});return {adapter,session,gate,wire,contexts};
+}
+for(const stage of ['context','permissions','applied'])test('permission_preparation_reserves_the_input_during_'+stage,async t=>{
+ const f=await permissionSession(t,{stage}),a=collect(f.adapter.sendInput({session:f.session,requestId:'owner-a',input:'first'}));await f.gate.ready;
+ try{await assert.rejects(collect(f.adapter.sendInput({session:f.session,requestId:'racing-b',input:'second'})),{code:'SESSION_BUSY'});await assert.rejects(f.adapter.configurePermissions({session:f.session,preset:'read-only'}),{code:'SESSION_BUSY'});assert.equal((await f.adapter.inspectSession(f.session,{requestId:'owner-a'})).inputState,null,'Preparing is not an issued input');}
+ finally{f.gate.release();}
+ const events=await a;assert.ok(events.length);assert.ok(events.every(e=>e.requestId==='owner-a'));assert.deepEqual(f.wire.filter(p=>p.op==='input').map(p=>p.requestId),['owner-a']);assert.ok(f.contexts.every(c=>c.requestId==='owner-a'));
+ await collect(f.adapter.sendInput({session:f.session,requestId:'after-c',input:'third'}));assert.deepEqual(f.wire.filter(p=>p.op==='input').map(p=>p.requestId),['owner-a','after-c']);
+});
+for(const stage of ['context','permissions','applied'])for(const action of ['cancel','abort','close'])test('preparing_'+stage+'_is_not_dispatched_after_'+action,async t=>{
+ const f=await permissionSession(t,{stage}),signal=new AbortController(),a=collect(f.adapter.sendInput({session:f.session,requestId:'cancel-preparation',input:'must not dispatch',signal:signal.signal})).then(()=>null,e=>e);await f.gate.ready;
+ await assert.rejects(f.adapter.cancel({session:f.session,requestId:'foreign-input'}),{code:'INVALID_REQUEST'});
+ if(action==='abort')signal.abort();else if(action==='cancel')await f.adapter.cancel({session:f.session,requestId:'cancel-preparation'});else await f.adapter.closeSession(f.session);
+ const result=await Promise.race([a,new Promise((_,reject)=>{const timer=setTimeout(()=>reject(Error('Preparation did not stop')),3000);timer.unref();})]);assert.equal(result?.code,'INTERRUPTED');
+ f.gate.release();await new Promise(r=>setImmediate(r));assert.equal(f.wire.filter(p=>p.op==='input').length,0);assert.notEqual((await f.adapter.inspectSession(f.session,{requestId:'cancel-preparation'})).inputState,'issued');
+ await collect(f.adapter.sendInput({session:f.session,requestId:'new-owner',input:'allowed new input'}));assert.deepEqual(f.wire.filter(p=>p.op==='input').map(p=>p.requestId),['new-owner']);
+});
+for(const failure of ['context','invalid-context','permission-rpc','permission-receipt','applied'])test('failed_permission_preparation_releases_owner_'+failure,async t=>{
+ let once=true;const f=await permissionSession(t,{flags:failure==='permission-rpc'?['--reject-permissions-once']:failure==='permission-receipt'?['--unverified-permissions-once']:[],context:()=>{if(once&&['context','invalid-context'].includes(failure)){once=false;if(failure==='context')throw Object.assign(Error('context fixture failure'),{code:'CONTEXT_FAILED'});return {preset:'not-advertised',revision:0};}return {preset:'workspace-write',revision:0};},applied:()=>{if(once&&failure==='applied'){once=false;throw Object.assign(Error('applied fixture failure'),{code:'APPLIED_FAILED'});}}});
+ await assert.rejects(collect(f.adapter.sendInput({session:f.session,requestId:'failed-owner',input:'no input'})));assert.equal(f.wire.filter(p=>p.op==='input').length,0);assert.notEqual((await f.adapter.inspectSession(f.session,{requestId:'failed-owner'})).inputState,'issued');
+ await collect(f.adapter.sendInput({session:f.session,requestId:'replacement-owner',input:'next'}));assert.deepEqual(f.wire.filter(p=>p.op==='input').map(p=>p.requestId),['replacement-owner']);
+});
+test('public_permission_configuration_owns_admission_until_its_native_receipt',async t=>{
+ const f=await permissionSession(t,{stage:'permissions'}),change=f.adapter.configurePermissions({session:f.session,preset:'read-only'});await f.gate.ready;
+ try{await assert.rejects(collect(f.adapter.sendInput({session:f.session,requestId:'racing-input',input:'no'})),{code:'SESSION_BUSY'});await assert.rejects(f.adapter.configurePermissions({session:f.session,preset:'workspace-write'}),{code:'SESSION_BUSY'});}finally{f.gate.release();}
+ assert.equal((await change).preset,'read-only');await collect(f.adapter.sendInput({session:f.session,requestId:'later-input',input:'yes'}));assert.deepEqual(f.wire.filter(p=>p.op==='input').map(p=>p.requestId),['later-input']);
+});
+
+
+test('open_cannot_overwrite_durable_admitted_proof_when_reference_and_input_journal_are_lost',async t=>{
+ let root;const adapter=await setup(t,{},()=>{},path=>{root=path;}),identity={agentId:'worker-1',activationId:'lost-metadata',scopeId:'scope-1'},session=await adapter.openSession(identity);await collect(adapter.sendInput({session,requestId:'original-admitted',input:'first'}));await adapter.closeSession(session);await rm(join(root,identity.activationId,'session-ref.json'));await rm(join(root,identity.activationId,'input-receipts.json'));await assert.rejects(adapter.openSession(identity),{code:'SESSION_CORRUPT'});const admission=JSON.parse(await readFile(join(root,identity.activationId,'activation-admission.json'),'utf8'));assert.equal(admission.state,'input_admitted');
 });

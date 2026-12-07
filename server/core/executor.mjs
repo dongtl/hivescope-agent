@@ -8,7 +8,7 @@ import { discussionNeedsAdvance, advanceDiscussion, settleDiscussion } from './d
 import {grantCandidateDraft} from './provisional.mjs';
 
 /** Admission and domain state are separate from one worker's native session. */
-export function attachExecutor(runtime, { adapter, models, toolGate, processGate, clock = Date.now, pollMs = 100, turnTimeoutMs = 180000, prepareActivation = async () => {}, buildInput } = {}) {
+export function attachExecutor(runtime, { adapter, models, toolGate, processGate, clock = Date.now, pollMs = 100, turnTimeoutMs = 180000, prepareActivation = async () => {}, validateSession=()=>{}, buildInput } = {}) {
   const active = new Map(), quarantined = new Map();
   const keyOf = (executionId, taskId) => JSON.stringify([executionId, taskId]);
   let timer, started = false, closing = false, lastAudit = clock();
@@ -47,6 +47,7 @@ export function attachExecutor(runtime, { adapter, models, toolGate, processGate
       await prepareActivation({ executionId, agent, task, fence, signal: item.controller.signal });
       item.controller.signal.throwIfAborted();
       session = agent.sessionRef ? await adapter.resume(agent.sessionRef) : await adapter.openSession({ agentId: agent.id, activationId: agent.activationId, scopeId: agent.scopeId }); item.session = session;
+      await validateSession({session,agent,task,fence,executionId});item.controller.signal.throwIfAborted();
       update(executionId, 'session.opened', (s, emit) => { const a = s.agents.find(a => a.id === agent.id); a.sessionRef = session; emit('session.opened', { agentId: a.id, activationId: a.activationId, nativeSessionId: session.nativeSessionId || null, restored: Boolean(agent.sessionRef) }); });
       const actor = { kind: 'agent', id: agent.id, scopeId: agent.scopeId, activationId: agent.activationId };
       const context = runtime.contextFor(actor, executionId);
@@ -80,7 +81,11 @@ export function attachExecutor(runtime, { adapter, models, toolGate, processGate
         const task = s.tasks.find(t => t.id === taskId), agent = s.agents.find(a => a.id === assignment.agentId);
         if (task && current(s, task, fence)) task.nativeStopConfirmed = confirmed;
         if (!confirmed) {
-          if (task && current(s, task, fence)) { task.status = 'unknown'; task.pendingEffects = failure?.pendingEffects || []; }
+          if (task && current(s, task, fence)) {
+            task.pendingEffects = [...new Set([...(task.pendingEffects || []), ...(failure?.pendingEffects || [])])];
+            if (task.status === 'done') { task.cleanupState = 'unknown'; s.execution.status = 'needs_attention'; }
+            else task.status = 'unknown';
+          }
           if (agent) agent.status = 'quarantined';
         } else {
           if (agent?.activationId === assignment.activationId) { agent.status = 'idle'; agent.taskId = null; }
@@ -106,7 +111,11 @@ export function attachExecutor(runtime, { adapter, models, toolGate, processGate
             task.runMs = Math.max(0, clock() - task.startedAt); task.response = finalText;
           }
           const effects = s.toolReceipts.filter(r => r.requestId === fence?.attemptId && ['started', 'unknown'].includes(r.state)).map(r => r.callId);
-          if (effects.length && task && current(s, task, fence) && task.status !== 'done') { task.status = 'unknown'; task.held = true; task.pendingEffects = effects; }
+          if (effects.length && task && current(s, task, fence)) {
+            task.pendingEffects = [...new Set([...(task.pendingEffects || []), ...effects])];
+            if (task.status === 'done') { task.cleanupState = 'unknown'; s.execution.status = 'needs_attention'; }
+            else { task.status = 'unknown'; task.held = true; }
+          }
         }
         if(confirmed&&task&&current(s,task,fence)&&!['done','cancelled','unknown'].includes(task.status))for(const candidate of s.candidates.filter(c=>c.fence.taskId===task.id&&c.status!=='published'))if(candidate.fence.attemptId===task.attemptId)grantCandidateDraft(s,candidate);
         settleNativeMembers(s,{agentId:assignment.agentId,attemptId:fence?.attemptId},{confirmed,at:clock()});

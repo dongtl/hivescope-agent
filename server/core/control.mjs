@@ -1,3 +1,4 @@
+import {taskUncertainEffects,requireEffectEvidence,auditTaskEffect,explicitTaskHolds,requiresTaskRevision,revisionRequiredReason} from './effects.mjs';
 import { digest, fail } from './contracts.mjs';
 import { authenticate, authority, descendant, newId } from './organization.mjs';
 import { validateRefs, assertRefs } from './scopes.mjs';
@@ -11,6 +12,8 @@ export function selectedTasks(snapshot, target) {
   if (target.kind === 'team') { if (!snapshot.teams.some(t => t.id === target.id)) fail('TEAM_NOT_FOUND'); return snapshot.tasks.filter(t => descendant(snapshot.teams, t.teamId, target.id)); }
   const ids = new Set(target.kind === 'tasks' ? target.ids : [target.id]);
   if ([...ids].some(id => !snapshot.tasks.some(t => t.id === id))) fail('TASK_NOT_FOUND');
+  if(target.exact!==undefined&&(typeof target.exact!=='boolean'||!['task','tasks'].includes(target.kind)))fail('INVALID_TARGET');
+  if(target.exact===true)return snapshot.tasks.filter(t=>ids.has(t.id));
   let changed = true;
   while (changed) { changed = false; for (const task of snapshot.tasks) if (ids.has(task.parentTaskId) && !ids.has(task.id)) { ids.add(task.id); changed = true; } }
   return snapshot.tasks.filter(t => ids.has(t.id));
@@ -58,6 +61,7 @@ export async function requestControl(runtime, { executionId, target, action, com
     const selected = selectedTasks(s, target); checkAuthority(s, actor, selected);
     if (action === 'resume') {
       if(runtime.projects)runtime.projects.assertActive(runtime.projects.projectFor('execution',executionId));
+      if(selected.some(requiresTaskRevision))fail('REVISION_REQUIRED',revisionRequiredReason);
       if(selected.some(t=>t.contextRevoked))fail('CONTEXT_REVOKED','Revise withdrawn project inputs before resuming');
       if (selected.some(t => t.status === 'unknown' || (t.pendingEffects?.length && !t.effectsReconciled))) fail('RECONCILE_REQUIRED');
       if (s.controls.some(c => ['requested', 'quiescing'].includes(c.state) && c.taskIds.some(id => selected.some(t => t.id === id)))) fail('CONTROL_PENDING');
@@ -149,12 +153,12 @@ export function humanAnswer(runtime, { commandId, actor, payload: p }) {
       const task = s.tasks.find(t => t.id === p.taskId);
       const delivered = task?.status === 'done' && task.cleanupState === 'unknown';
       if (!task || (task.status !== 'unknown' && !delivered) || !task.nativeStopConfirmed) fail('RECONCILE_REQUIRED', 'Original native work must be confirmed stopped');
-      const effects = s.toolReceipts.filter(r => r.requestId === task.attemptId && ['started', 'unknown'].includes(r.state));
-      if (!Array.isArray(p.effects) || effects.some(e => !p.effects.some(f => f.callId === e.callId && ['succeeded', 'failed'].includes(f.resolution) && typeof f.evidence === 'string' && f.evidence.trim()))) fail('EVIDENCE_REQUIRED');
-      for (const effect of effects) { const answer = p.effects.find(e => e.callId === effect.callId); effect.state = answer.resolution; effect.reconciledBy = actor.id; effect.reconciliationEvidence = answer.evidence; effect.resultSummary = { reconciled: true, resolution: answer.resolution, evidence: answer.evidence, actorId: actor.id }; effect.finishedAt = runtime.clock(); }
+      const effects = taskUncertainEffects(s,task);
+      requireEffectEvidence(effects,p.effects);
+      for (const effect of effects) { const answer = p.effects.find(e => e.callId === effect.callId); auditTaskEffect(task,effect,answer,actor.id,runtime.clock()); effect.state = answer.resolution; effect.reconciledBy = actor.id; effect.reconciliationEvidence = answer.evidence; effect.resultSummary = { reconciled: true, resolution: answer.resolution, evidence: answer.evidence, actorId: actor.id }; effect.finishedAt = runtime.clock(); }
       task.effectsReconciled = true; task.pendingEffects = [];
-      if (delivered) { task.cleanupState = 'settled'; if (s.execution.status === 'needs_attention') s.execution.status = businessComplete(s) ? 'completed' : 'running'; }
-      else { task.holds = []; task.held = false; task.status = task.dependencyIds.length ? 'waiting_dependencies' : 'ready'; task.ownerId = null; task.leaseId = null; task.leaseExpiresAt = 0; }
+      if (delivered) { task.cleanupState = 'settled'; if (s.tasks.some(t=>t.cleanupState==='unknown') && ['running','completed','needs_attention'].includes(s.execution.status)) s.execution.status='needs_attention'; else if (s.execution.status === 'needs_attention') s.execution.status = businessComplete(s) ? 'completed' : 'running'; }
+      else { task.holds = explicitTaskHolds(s,task); task.held = Boolean(task.holds.length); task.status = task.held ? 'paused' : requiresTaskRevision(task) ? 'blocked' : task.dependencyIds.length ? 'waiting_dependencies' : 'ready'; if(requiresTaskRevision(task))task.reason=revisionRequiredReason; task.ownerId = null; task.leaseId = null; task.leaseExpiresAt = 0; }
       const agent = s.agents.find(a => a.taskId === task.id); if (agent) { agent.status = 'idle'; agent.taskId = null; }
       emit('effects.reconciled', { taskId: task.id, callIds: effects.map(e => e.callId), actorId: actor.id }); return { taskId: task.id, status: task.status };
     }

@@ -77,3 +77,12 @@ Controlled comparisons must fix input/model/resources and record acceptance, tim
 ## Autonomous coordination addition, 2026-12-02
 
 The general goal workflow gained help, supplemental work, local split, staffing/lending, receiver review, revision, transfer, escalation and goal changes. Event-woken leads/queen share existing Harness budgets; runtime checks precede changes. The request view exposes proposals/results and human decisions; chat links requests, task details retain versions, replay records loans/rework/pause. Backpressure keeps drafts rather than repeating model calls. See [coordination protocol and controlled model evidence](coordination.md).
+
+
+## Domain acceptance from chat
+
+Register a checker in the same VerifierRegistry passed to the main conversation and executor. Chat-selectable definitions supply conversationSpec (purpose and parameter example), synchronous normalizeAcceptance(value, {inputs, resolveInput}), materialRefs(acceptance), and the existing supports/verify functions. Return a JSON contract with the registered verifier ID. resolveInput pins exact kind/id/version/digest values; materialRefs declares every input version actually used by verification. Independently compute results from pinned sources rather than comparing model-reported claims of correctness.
+
+Work creation and revision share this entry. Unknown explicit IDs, conflicting kind/verifierId values, wrong source versions and asynchronous/non-JSON results fail explicitly. A workspaceRef field in a custom contract does not turn it into a project test or human review. Existing CSV, original uploaded/project tests, drafts and human acceptance retain their own permissions and input checks.
+
+Chat normalization, material declarations and support checks participate in the verifier fingerprint, requiring new evidence when that contract changes. Core-only definitions without conversationSpec remain available through embedded/core APIs and are not auto-selected by chat. Extension code is trusted server-side code; its author manages semantic versions, external checker configuration and immutable source dependencies.

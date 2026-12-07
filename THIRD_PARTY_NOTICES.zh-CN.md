@@ -6,13 +6,15 @@
 
 ## 已记录清单
 
-[third_party/dependencies.json](third_party/dependencies.json) 记录锁定版本、声明许可证、原文件路径和 SHA-256。本次准备包含 121 个 npm 依赖记录、8 个必需的已安装 Python 分发包及 62 份许可/声明原文。安装固定依赖并选定 Python 后，可以用 `npm run audit:licenses` 明确更新；`npm run check:release` 检查已提交声明及锁文件，不调用模型，也不静默重生成审计。
+[third_party/dependencies.json](third_party/dependencies.json) 记录锁定版本、声明许可证、原文件路径和 SHA-256。本次准备包含 224 个 npm 依赖记录、8 个必需的已安装 Python 分发包及 165 份许可/声明原文。安装固定依赖并选定 Python 后，可以用 `npm run audit:licenses` 明确更新；`npm run check:release` 检查已提交声明及锁文件，不调用模型，也不静默重生成审计。
 
-npm 运行依赖包括 Lucide React（ISC，包含 Feather 署名）、React/ReactDOM/scheduler（MIT）、stream-json/stream-chain（BSD-3-Clause）。须保留完整原文，包括 Cole Bemis/Feather 及 Lucide 贡献者声明。工具链还包括 Vite、Rollup 的捆绑声明及 TypeScript 独立的 ThirdPartyNoticeText.txt，不能简化成顶层 MIT/Apache 标签；MPL、Apache、BlueOak 等表达式保留原声明。
+npm 运行依赖包括 Lucide React（ISC，包含 Feather 署名）、React/ReactDOM/scheduler（MIT）、stream-json/stream-chain（BSD-3-Clause）、react-markdown/remark-gfm 及其传递依赖（逐项声明和许可原文见清单）。须保留完整原文，包括 Cole Bemis/Feather 及 Lucide 贡献者声明。工具链还包括 Vite、Rollup 的捆绑声明及 TypeScript 独立的 ThirdPartyNoticeText.txt，不能简化成顶层 MIT/Apache 标签；MPL、Apache、BlueOak 等表达式保留原声明。
 
 必需 Python 分发包包括 DeepSeek Harness SDK/runtime-bin、pydantic/core、annotated-types、typing-inspection、typing_extensions、pypdf，分别记录 MIT、PSF-2.0、BSD 等条款。pip/setuptools 是环境工具，不被写成框架运行依赖。[third_party/licenses](third_party/licenses) 中的许可/声明原文不变，仍各自约束相应材料。
 
 ## 原生运行时的待核实范围与条款
+
+`@deepseek-ai/dsh-fs-patch` 固定为 0.2.2-rc.2，通过其公开纯解析接口使用。包元数据声明 MIT，但完整 [LICENSE](third_party/licenses/npm/_deepseek-ai_dsh-fs-patch-0.2.2-rc.2/LICENSE) 还明确标识 OpenAI 部分适用 Apache-2.0，并保留上游修改说明。两套条款及版权声明均按原文归档，peer 依赖单独记录。HiveScope 的社区/商业条款不替代这些上游授权；没有修改已安装的 Harness SDK/runtime 源码。
 
 DeepSeek runtime-bin 顶层声明 MIT，但其[上游声明](third_party/licenses/python/deepseek-harness-runtime-bin-0.2.2rc2/THIRD_PARTY_NOTICES.md) 明确不是完整的原生传递闭包，还包含更广的直接依赖及可选负载披露。
 

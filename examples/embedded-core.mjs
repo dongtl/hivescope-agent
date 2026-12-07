@@ -6,21 +6,20 @@ import { loadEnvFile } from 'node:process';
 import { Runtime, CoreStore, VerifierRegistry, createResourceGates, createExecutionHarness } from '../server/core/index.mjs';
 import { Store } from '../server/store.mjs';
 import { ModelGate } from '../server/model-gate.mjs';
-import { capabilityChecker } from '../server/harness/capability.mjs';
+import {harnessBoundary} from '../server/harness/configuration.mjs';
 
 /** Embedders register trusted checkers; the runtime has no web or business template dependency. */
-export async function createEmbeddedHive({ dataDir, definitions = [], modelSlots = 2 }) {
+export async function createEmbeddedHive({ dataDir, definitions = [], modelSlots = 2,config={},permissions={mode:'embedded'},capability,adapterFactory }={}) {
   dataDir = resolve(dataDir); await mkdir(dataDir, { recursive: true });
-  const capability = capabilityChecker({ dataDir }), readiness = capability({ refresh: true });
-  if (!readiness.ready) throw Object.assign(Error(readiness.issue), { code: readiness.code });
+  const boundary=harnessBoundary({dataDir,config,permissions,capability});boundary.readiness({refresh:true});
   const store = new Store(join(dataDir, 'hive.sqlite')), repository = new CoreStore(store), runtime = new Runtime({ repository });
   const models = new ModelGate(modelSlots), gates = createResourceGates({ models, processLimit: modelSlots, toolLimit: 4 });
-  const verifiers = new VerifierRegistry(); definitions.forEach(d => verifiers.register(d));
-  createExecutionHarness(runtime, { dataDir, models, gates, verifiers, capability });
-  try { for (const execution of repository.list('execution')) await runtime.reconcileExecution(execution.id); await runtime.executor.start(); }
-  catch (error) { await runtime.close(); gates.close(); models.close(); store.close(); throw error; }
+  const verifiers = new VerifierRegistry();let closed=false,closing;
+  const close=()=>{if(closed)return Promise.resolve();if(closing)return closing;closing=(async()=>{await runtime.close();const blobs=runtime.artifacts?.blobs;if(blobs){await Promise.all([blobs.documents.close(),blobs.transfers.close()]);await blobs.policy.close();}gates.close();models.close();store.close();closed=true;})();void closing.catch(()=>{closing=null;});return closing;};
+  try { definitions.forEach(d => verifiers.register(d)); createExecutionHarness(runtime, { dataDir, models, gates, verifiers,config:boundary.config,permissions,capability:boundary.capability,adapterFactory });for (const execution of repository.list('execution')) await runtime.reconcileExecution(execution.id); await runtime.executor.start(); }
+  catch (error) { await close(); throw error; }
   const command = (kind, payload) => runtime.command({ commandId: randomUUID(), actor: { kind: 'human', id: 'embedder', scopeId: 'embedded-owner' }, kind, payload });
-  return { runtime, repository, command, async close() { await runtime.close(); gates.close(); models.close(); store.close(); } };
+  return { runtime, repository, command, close };
 }
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   if (!process.argv.includes('--run')) console.log('Import createEmbeddedHive({dataDir,definitions}) or pass --run <goal> to use the configured real model.');

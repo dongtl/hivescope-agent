@@ -3,7 +3,7 @@ const sourceRoots=new Set(['.github','server','shared','web','scripts','tests','
 export function publishablePath(value,{directory=false}={}){
  if(typeof value!=='string'||!value||value.includes('\\')||value.startsWith('/')||/^[a-z]:/i.test(value))return false;
  const parts=value.split('/');if(parts.some(part=>!part||part==='.'||part==='..'))return false;
- if(parts.some(part=>['.git','.worktrees','node_modules','.venv','data','dist','__pycache__','.superpowers','.ssh','.aws'].includes(part)))return false;
+ if(parts.some(part=>part.toLowerCase()==='hivescope-backups'||['.git','.worktrees','node_modules','.venv','data','dist','__pycache__','.superpowers','.ssh','.aws'].includes(part)))return false;
  if(parts.some(part=>/^(?:\.env|\.netrc$|\.npmrc$|\.pypirc$|id_rsa|credentials(?:\.|$))/i.test(part)))return false;
  if(value==='design'||value.startsWith('design/')||value==='docs/superpowers'||value.startsWith('docs/superpowers/'))return false;
  if(/\.(?:exe|dll|pyd|node|wasm|sqlite(?:-wal|-shm)?|db|pem|key|p12|log|pen|zip|tgz|tar|gz)$/i.test(value))return false;

@@ -25,3 +25,7 @@ dist export-ignore
 
 # Exact-byte audit inputs are hashed by the independent checker on every platform.
 tests/fixtures/order-audit/input/* -text whitespace=cr-at-eol
+
+# Private complete backups must never enter source archives.
+hivescope-backups export-ignore
+**/hivescope-backups export-ignore

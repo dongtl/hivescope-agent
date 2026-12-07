@@ -54,3 +54,18 @@ test('work assigned to a specific leader waits instead of spawning a worker with
   assert.equal(decision.resultingChange.dispatch, false);
   assert.match(decision.reason, /assigned member/i);
 });
+
+test('unknown_delivery_cleanup_blocks_dependencies_and_consumed_artifact_lineage',async t=>{
+ const {dependencyReady,inputLineageReady}=await import('../server/core/scheduler.mjs'),{draftDependenciesReady}=await import('../server/core/provisional.mjs');
+ const f=await startFixture(t),upstream=f.runtime.read(f.executionId).tasks[0],child=(await f.command('task.delegate',work(f.executionId,f.queen.teamId,{dependencyIds:[upstream.id]}))).result.taskId,s=f.runtime.snapshot(f.executionId);
+ const producer=s.tasks[0],consumer=s.tasks.find(t=>t.id===child),ref={kind:'artifact',id:'accepted-output',version:1,digest:'a'.repeat(64)};
+ Object.assign(producer,{status:'done',outputVerified:true,cleanupState:'unknown',artifactRefs:[ref]});s.artifactVersions.push({artifactId:ref.id,artifactVersion:1,digest:ref.digest,taskId:producer.id,inputDigest:producer.inputDigest});
+ s.scopes.find(g=>g.id===consumer.scopeId).readRefs.push(ref);consumer.inputs=[ref];
+ assert.equal(dependencyReady(consumer,s.tasks),false);
+ assert.equal(draftDependenciesReady(s,consumer),false);
+ assert.equal(inputLineageReady(s,consumer),false);
+ assert.equal(planDispatch(s,resources,5000).find(d=>d.workIds.includes(child)).resultingChange.dispatch,false);
+ producer.cleanupState='settled';assert.equal(dependencyReady(consumer,s.tasks),true);assert.equal(inputLineageReady(s,consumer),true);
+ assert.equal(planDispatch(s,resources,5000).find(d=>d.workIds.includes(child)).resultingChange.dispatch,true);
+});
+

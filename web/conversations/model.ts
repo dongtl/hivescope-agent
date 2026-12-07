@@ -47,6 +47,8 @@ export interface LocalConnection {
         digest: string;
     };
 }
+export type WorkIntent = {schemaVersion:1;kind:'chat'} | {schemaVersion:1;kind:'work';action:'start'|'resume'|'revise';executionId?:string};
+export interface WorkRoutingReceipt {schemaVersion:1;messageId:string;requested:WorkIntent|null;state:'requested'|'registered'|'not_registered'|'needs_clarification'|'blocked'|'failed';executionId?:string;action?:string;commandId?:string;records:{action:string;executionId:string;commandId:string}[];errorCode?:string;questionId?:string;updatedAt:number;}
 export interface Message {
     workDelivery?:boolean;
     discussionSummary?: boolean;
@@ -63,6 +65,8 @@ export interface Message {
     attachmentIds?: string[];
     executionId?: string;
     newWork?: boolean;
+    workIntent?: WorkIntent;
+    routingReceipt?: WorkRoutingReceipt;
     createdAt: number;
     status?: string;
     error?: {
@@ -79,7 +83,7 @@ export interface Conversation {
     localConnectionId?: string;
 }
 export interface PermissionSettings {preset:string;revision:number;state:string;pendingCount:number;options:{value:string;name?:string}[];catalogVerified?:boolean;errorCode?:string;applied?:{verified:boolean};}
-export interface NativeApproval {id:string;kind?:string;state:string;outcome?:string;answers?:{id:string;selected:string[];custom?:string}[];permissionRevision:number;createdAt:number;agentId:string;executionId?:string;taskId?:string;nativeSessionId:string;rootSessionId:string;toolName:string;arguments?:unknown;reason?:string;questions?:{id:string;question:string;options?:(string|{label:string;description?:string})[]}[];}
+export interface NativeApproval {id:string;kind?:string;state:string;outcome?:string;answers?:{id:string;selected:string[];custom?:string}[];permissionRevision:number;createdAt:number;agentId:string;executionId?:string;taskId?:string;nativeSessionId:string;rootSessionId:string;toolName:string;cwd?:string;arguments?:unknown;reason?:string;questions?:{id:string;question:string;options?:(string|{label:string;description?:string})[]}[];}
 export interface ConversationSnapshot {
     activityDetail?:ActivityDetail;
     permissions?:PermissionSettings;
@@ -139,6 +143,7 @@ export interface Task {
     status: string;
     purpose?: string;
     chatMessageId?: string;
+    preferredAgentId?:string;
     humanRequestId?: string;
     finishReason?: string;
     nativeStopConfirmed?: boolean;
@@ -148,6 +153,7 @@ export interface Task {
     ownerId?: string;
     outputVerified?: boolean;
     dependencyIds?: string[];
+    cancelledDependencyIds?:string[];
     createdAt?: number;
     startedAt?: number;
     finishedAt?: number;
@@ -369,7 +375,7 @@ export const statusName = (status: string) => names[status] || status;
 export function reasonName(reason?: string) {
     if (!reason)
         return '';
-    const labels: Record<string, string> = { NATIVE_TURN_FAILED: tr("This model turn failed. Inspect it before continuing."), NATIVE_TIMEOUT: tr("The native turn reached its explicitly configured time limit."), DELIVERY_NOT_SUBMITTED: tr("The model replied but has not submitted verifiable files"), CAPABILITY_NOT_READY: tr("The model environment has not passed capability checks"), MODEL_BUDGET_EXHAUSTED: tr("The model request budget is exhausted"), RECONCILE_REQUIRED: tr("The previous operation still needs reconciliation"), 'native response is not a verified delivery': tr("The model replied but has not submitted verifiable files"), 'waiting for delegated work': tr("Awaiting delivery of delegated work"), 'waiting for a versioned collaboration response': tr("Awaiting an actual response from another team"), 'dependent outputs are ready; a verified delivery is still required': tr("Subtasks delivered; the final result still needs assembly and review"), 'same dependency evidence produced no delivery in three turns': tr("Three turns with unchanged sources produced no delivery; adjustment required"), 'dependency material is missing a shared grant': tr("Awaiting a shared grant for the required sources") };
+    const labels: Record<string, string> = { REVISION_REQUIRED: tr("The original operation identity is missing. Revise this task before resuming."), "The original operation identity is missing. Revise this task before resuming.": tr("The original operation identity is missing. Revise this task before resuming."), DEPENDENCY_CANCELLED: tr("A prerequisite was cancelled. Revise or replace it before continuing."), NATIVE_TURN_FAILED: tr("This model turn failed. Inspect it before continuing."), NATIVE_TIMEOUT: tr("The native turn reached its explicitly configured time limit."), DELIVERY_NOT_SUBMITTED: tr("The model replied but has not submitted verifiable files"), CAPABILITY_PROFILE_MISMATCH: tr("The capability report does not match the configured Harness profile."), CAPABILITY_SESSION_MISMATCH: tr("The opened Harness session does not match its verified profile and versions."), INVALID_HARNESS_CONFIGURATION: tr("The Harness configuration or permission host is invalid."), CAPABILITY_NOT_READY: tr("The model environment has not passed capability checks"), MODEL_BUDGET_EXHAUSTED: tr("The model request budget is exhausted"), RECONCILE_REQUIRED: tr("The previous operation still needs reconciliation"), 'native response is not a verified delivery': tr("The model replied but has not submitted verifiable files"), 'waiting for delegated work': tr("Awaiting delivery of delegated work"), 'waiting for a versioned collaboration response': tr("Awaiting an actual response from another team"), 'dependent outputs are ready; a verified delivery is still required': tr("Subtasks delivered; the final result still needs assembly and review"), 'same dependency evidence produced no delivery in three turns': tr("Three turns with unchanged sources produced no delivery; adjustment required"), 'dependency material is missing a shared grant': tr("Awaiting a shared grant for the required sources") };
     return labels[reason] || reason;
 }
 export class ApiError extends Error {

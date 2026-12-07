@@ -16,9 +16,9 @@ export function reconcileExecution(runtime, executionId, options = {}) {
 async function recover(runtime, executionId, { adapter = runtime.executor?.adapter, processGate = runtime.executor?.processGate } = {}) {
   const report = { executionId, restored: [], replaced: [], cleaned: [], unknown: [], preservedArtifacts: runtime.snapshot(executionId).artifacts.length };
   const original = runtime.snapshot(executionId),childStops=new Map();
-  for (const task of original.tasks.filter(t => ['running', 'queued', 'quiescing', 'unknown'].includes(t.status) || (t.status === 'done' && (t.nativeStopConfirmed === false || t.cleanupState === 'unknown')))) {
+  for (const task of original.tasks.filter(t => ['running', 'queued', 'quiescing', 'unknown'].includes(t.status) || (t.status === 'done' && (t.nativeStopConfirmed === false || t.cleanupState === 'unknown')) || t.pendingEffects?.length)) {
     if (runtime.executor?.hasActive(executionId, task.id)) continue;
-    const agent = original.agents.find(a => a.id === task.ownerId || a.id === task.queuedAgentId);
+    const agent = original.agents.find(a => a.id === task.ownerId || a.id === task.queuedAgentId || (!task.ownerId && a.id === task.preferredAgentId));
     if (task.status === 'queued') {
       runtime.update(executionId, { kind: 'recovery.queued' }, (s, emit) => {
         const t = s.tasks.find(t => t.id === task.id), a = s.agents.find(a => a.id === agent?.id);
@@ -32,6 +32,10 @@ async function recover(runtime, executionId, { adapter = runtime.executor?.adapt
     try { inspection = ref && await adapter?.inspectSession?.(ref, { requestId: task.attemptId }); } catch { inspection = null; }
     childStops.set(task.id,{agentId:agent?.id,attemptId:task.attemptId,confirmed:inspection?.state==='stopped'});
     const effects = original.toolReceipts.filter(r => r.requestId === task.attemptId && ['started', 'unknown'].includes(r.state));
+    for(const callId of task.pendingEffects||[]){
+      const receipt=original.toolReceipts.find(r=>r.callId===callId&&r.scopeId===task.scopeId&&(!task.attemptId||r.requestId===task.attemptId));
+      if(!receipt||!['succeeded','failed'].includes(receipt.state)){if(!effects.some(r=>r.callId===callId))effects.push(receipt||{callId});}
+    }
     const key = JSON.stringify([executionId, task.id]);
     runtime.unaccountedNative ??= new Set();
     if (inspection?.state === 'stopped') runtime.unaccountedNative.delete(key);
@@ -51,10 +55,13 @@ async function recover(runtime, executionId, { adapter = runtime.executor?.adapt
         emit('recovery.unknown', { taskId: t.id, agentId: agent?.id || null, nativeStopConfirmed: t.nativeStopConfirmed, pendingEffects: t.pendingEffects, question: t.nativeStopConfirmed ? '请核实这些工具操作是否完成，再继续任务。' : '原执行进程尚未确认停止，需要先核实运行状态。' });
       }); report.unknown.push(task.id); continue;
     }
+    if(task.pendingEffects?.length&&!['running','quiescing','unknown','done'].includes(task.status)){
+      runtime.update(executionId,{kind:'native.effects_settled'},(s,emit)=>{const t=s.tasks.find(t=>t.id===task.id);t.pendingEffects=[];t.effectsReconciled=true;t.nativeStopConfirmed=true;emit('native.effects_settled',{taskId:t.id,callIds:task.pendingEffects,proof:'terminal-receipts-and-native-stop',statusPreserved:t.status});});report.cleaned.push(task.id);continue;
+    }
     if (task.status === 'done') {
       runtime.update(executionId, { kind: 'recovery.delivery_cleanup' }, (s, emit) => {
         const t = s.tasks.find(t => t.id === task.id), a = s.agents.find(a => a.id === agent?.id);
-        t.nativeStopConfirmed = true; t.cleanupState = 'settled';
+        t.nativeStopConfirmed = true; t.cleanupState = 'settled';t.pendingEffects=[];t.effectsReconciled=true;
         if (a) { a.status = 'idle'; a.taskId = null; }
         if (s.execution.status === 'needs_attention') s.execution.status = s.tasks.every(t => ['done', 'cancelled'].includes(t.status)) ? 'completed' : 'running';
         emit('recovery.delivery_cleanup', { taskId: task.id, agentId: a?.id, deliveryPreserved: true });
@@ -83,7 +90,7 @@ async function recover(runtime, executionId, { adapter = runtime.executor?.adapt
         for (const assigned of s.tasks) if (assigned.preferredAgentId === old.id) assigned.preferredAgentId = successor.id;
         emit('agent.replaced', { agentId: successor.id, predecessorId: old.id, teamId: old.teamId, taskId: t.id, reason: 'native_session_missing' });
       } else { old.status = 'idle'; old.taskId = null; old.sessionRef = restored; emit('session.native_restored', { agentId: old.id, taskId: t.id, nativeSessionId: restored.nativeSessionId }); }
-      t.status = t.held ? 'paused' : t.dependencyIds.length ? 'waiting_dependencies' : 'ready'; t.ownerId = null; t.attemptId = null; t.leaseId = null; t.leaseExpiresAt = 0; t.nativeStopConfirmed = true;
+      t.status = t.held ? 'paused' : t.dependencyIds.length ? 'waiting_dependencies' : 'ready'; t.ownerId = null; t.attemptId = null; t.leaseId = null; t.leaseExpiresAt = 0; t.nativeStopConfirmed = true;t.pendingEffects=[];t.effectsReconciled=true;
     });
     (replacement ? report.replaced : report.restored).push(task.id);
   }
@@ -105,6 +112,6 @@ async function recover(runtime, executionId, { adapter = runtime.executor?.adapt
   if(observed.length)runtime.update(executionId,{kind:'native.children_reconciled'},s=>{
     for(const child of observed){const oldTask=original.tasks.find(t=>t.id===child.taskId&&t.attemptId===child.nativeAttemptId),inspection=childStops.get(child.taskId);const confirmed=inspection?.attemptId===child.nativeAttemptId?inspection.confirmed:oldTask?.nativeStopConfirmed===true;settleNativeMembers(s,{agentId:child.nativeRootAgentId,attemptId:child.nativeAttemptId},{confirmed,at:runtime.clock()});}
   });
-  if(runtime.read(executionId).execution.status==='running'&&(stalledWork(runtime.read(executionId))||settledBusinessStatus(runtime.read(executionId))))runtime.update(executionId,{kind:'execution.status_reconciled'},()=>{});
+  if(['running','needs_attention'].includes(runtime.read(executionId).execution.status)&&(stalledWork(runtime.read(executionId))||settledBusinessStatus(runtime.read(executionId))))runtime.update(executionId,{kind:'execution.status_reconciled'},()=>{});
   return report;
 }

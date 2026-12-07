@@ -37,6 +37,7 @@ export function provisionalInputReady(snapshot,task,ref){
  if(!snapshot.scopes.find(s=>s.id===task.scopeId)?.readRefs.some(r=>sameRef(r,ref)))return false;
  const value=candidateProducer(snapshot,ref);return Boolean(value&&value.producer.id!==task.id&&candidateDraftReady(snapshot,ref));
 }
+export const verifiedDeliveryReady=task=>task?.status==='done'&&task.outputVerified!==false&&task.cleanupState!=='unknown';
 export function draftDependenciesReady(snapshot,task){
- return task.dependencyIds.every(id=>snapshot.tasks.some(t=>t.id===id&&t.status==='done'&&t.outputVerified!==false)||task.provisionalInputs?.some(ref=>candidateProducer(snapshot,ref)?.producer.id===id&&provisionalInputReady(snapshot,task,ref)));
+ return task.dependencyIds.every(id=>snapshot.tasks.some(t=>t.id===id&&verifiedDeliveryReady(t))||task.provisionalInputs?.some(ref=>candidateProducer(snapshot,ref)?.producer.id===id&&provisionalInputReady(snapshot,task,ref)));
 }

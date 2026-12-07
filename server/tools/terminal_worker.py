@@ -104,6 +104,33 @@ def contain(name):
     return job
 
 
+def inspect_owned(value):
+    """Read-only ownership check; never terminate or attach to a command job."""
+    pid = value.get('pid')
+    if not isinstance(pid, int) or pid <= 0:
+        return {'stopConfirmed': False}
+    if os.name != 'nt':
+        if not sys.platform.startswith('linux'):
+            return {'stopConfirmed': False}
+        current = linux_info(pid)
+        if current is not None:
+            return {'stopConfirmed': False}
+        rows = [linux_info(p) for p in os.listdir('/proc') if p.isdigit()]
+        return {'stopConfirmed': not any(r and r['state'] != 'Z' and r['group'] == pid for r in rows)}
+    c, w, k = kernel_api()
+    # QUERY only: no TERMINATE, SET_ATTRIBUTES, assignment or creation.
+    job = k.OpenJobObjectW(0x0004, False, value['jobName'])
+    if not job:
+        return {'stopConfirmed': c.get_last_error() == 2}
+    class Accounting(c.Structure):
+        _fields_ = [('a', c.c_longlong), ('b', c.c_longlong), ('c', c.c_longlong), ('d', c.c_longlong), ('faults', w.DWORD), ('total', w.DWORD), ('active', w.DWORD), ('terminated', w.DWORD)]
+    try:
+        info = Accounting()
+        return {'stopConfirmed': bool(k.QueryInformationJobObject(job, 1, c.byref(info), c.sizeof(info), None) and info.active == 0)}
+    finally:
+        k.CloseHandle(job)
+
+
 def stop_job(name):
     c, w, k = kernel_api()
     job = k.OpenJobObjectW(0x0004 | 0x0008, False, name)
@@ -160,7 +187,9 @@ def emit(value):
 
 try:
     value = json.loads(sys.stdin.readline())
-    if value.get('stop'):
+    if value.get('inspect'):
+        emit(inspect_owned(value))
+    elif value.get('stop'):
         emit(stop_job(value['jobName']) if os.name == 'nt' else stop_linux(value))
     else:
         job = contain(value['jobName']) if os.name == 'nt' else None

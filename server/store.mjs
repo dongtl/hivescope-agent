@@ -1,18 +1,12 @@
 import { DatabaseSync } from 'node:sqlite';
 import { dirname, join } from 'node:path';
+import {acquireDataOwnership} from './operations/ownership.mjs';
 
 export class Store {
   constructor(file) {
     this.file = file;
     // Hold an OS-released SQLite lock for the coordinator's lifetime.
-    this.owner = new DatabaseSync(join(dirname(file), 'coordinator.sqlite'));
-    try {
-      this.owner.exec('PRAGMA busy_timeout=0; BEGIN EXCLUSIVE;');
-    } catch (error) {
-      this.owner.close();
-      if (error.errcode === 5) throw Error('已有蜂巢服务在使用该数据目录');
-      throw error;
-    }
+    this.owner = acquireDataOwnership(dirname(file));
     try {
       this.db = new DatabaseSync(file);
       this.db.exec(`

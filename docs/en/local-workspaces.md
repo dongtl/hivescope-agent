@@ -74,3 +74,12 @@ Regressions cover revocation, cross-conversation isolation, delayed project resu
 Installed SDK tests cover tools, copies, commands, restart continuation and upgrading an old tool inventory without replacing the session. A separate real DeepSeek probe used `local.open`, `document.read`, `file.write`, `terminal.run` on generated fixtures to read page 2, write/verify a copy and leave originals unchanged.
 
 Sources: `tests/local-*.test.mjs`, `tests/document-tools.test.mjs`, `tests/local-workspace-browser.mjs`; live probe: `tests/local-workspace-live.mjs`, explicitly configured with an existing environment-file path, without reporting keys. See [public audit record](audits.md).
+
+
+## File/directory structural changes
+
+Converting a regular file into a directory containing files, or a directory into a regular file, uses the same reviewed-writeback entry. The complete final paths, exclusions and actual subtree are checked before mutation, with backups retained under stable ancestors. Excluded, unknown, linked or externally edited content is not implicitly cleared. Snapshots publish regular files; directories follow file paths, and original empty subdirectories are retained during rollback.
+
+An ordered journal records operation and ownership evidence. Recovery restores only positively identified files/directories. Ambiguous ownership or external edits retain both the current tree and backups for reconciliation instead of blind retry. Submitting the same final shape under a new request identity does not create another backup or reinstall it.
+
+Deterministic regressions cover both conversions, unordered mixed edits, partial-copy/disk failures, cancellation/revocation, directory access modes, and seven actual-process-exit recovery/refusal cases. Host validation ran on Windows; permission restoration preserves values supported by the platform, and pathname checks are not an OS sandbox.

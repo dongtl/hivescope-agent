@@ -18,12 +18,17 @@
     "check:release": "node scripts/release-check.mjs",
     "export:source": "node scripts/export-source.mjs",
     "audit:licenses": "node scripts/audit-licenses.mjs",
-    "test:ui": "node scripts/test-ui.mjs"
+    "test:ui": "node scripts/test-ui.mjs",
+    "backup": "node scripts/backup.mjs",
+    "restore": "node scripts/backup.mjs restore"
   },
   "dependencies": {
+    "@deepseek-ai/dsh-fs-patch": "0.2.2-rc.2",
     "lucide-react": "^0.468.0",
     "react": "^19.2.0",
     "react-dom": "^19.2.0",
+    "react-markdown": "10.1.0",
+    "remark-gfm": "4.0.1",
     "stream-json": "3.9.0"
   },
   "devDependencies": {

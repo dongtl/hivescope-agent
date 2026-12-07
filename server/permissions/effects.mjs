@@ -16,7 +16,7 @@ export function recordNativeEffect(services,context,call){
  if(!nativeMutations.has(call.name))return;
  const callId=nativeReceiptCallId(context.requestId,call.sessionId||context.nativeSessionId,call.callId),receiptKey=JSON.stringify([context.scopeId,context.activationId,callId]),id=digest(receiptKey);
  const background=['background','promoted'].includes(call.summary?.kind),state=call.op==='start'||background?'started':call.op==='unknown'?'unknown':call.failed?'failed':'succeeded';
- const receipt={id,receiptKey,callId,tool:call.name,scopeId:context.scopeId,activationId:context.activationId,requestId:context.requestId,argsDigest:digest(call.args),state,native:true,nativeJobId:call.summary?.jobId,nativeCall:{name:call.name,arguments:call.args,callId:call.callId},resultSummary:{native:true,callId:call.callId,state,...call.summary}};
+ const receipt={id,receiptKey,callId,tool:call.name,scopeId:context.scopeId,activationId:context.activationId,requestId:context.requestId,argsDigest:digest(call.args),state,native:true,nativeJobId:call.summary?.jobId,nativeCall:{name:call.name,arguments:call.args,callId:call.callId,...(call.cwd!==undefined?{cwd:call.cwd}:{})},resultSummary:{native:true,callId:call.callId,state,...call.summary}};
  return mutate(services,context,'native.tool_receipt',(rows,emit,wrapped)=>{const old=rows.find(r=>r.id===id);if(old){const current=wrapped?old.receipt:old;Object.assign(current,receipt);}else rows.push(wrapped?{id,receipt}:receipt);emit('native.tool_receipt',{taskId:context.taskId,callId,tool:call.name,state});});
 }
 export function recordNativeStop(services,context){

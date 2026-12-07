@@ -15,7 +15,7 @@ import { ConversationService } from './conversations/service.mjs';
 import { VerifierRegistry } from './verifiers/registry.mjs';
 import { createCsvVerifier } from './verifiers/csv.mjs';
 import { createWorkspaceVerifier } from './verifiers/workspace-tests.mjs';
-import { capabilityChecker } from './harness/capability.mjs';
+import {harnessBoundary} from './harness/configuration.mjs';
 import { ArtifactStore } from './artifacts/store.mjs';
 import { handleCoreRequest } from './http/core.mjs';
 import { handleWorkspaceRequest } from './http/workspace.mjs';
@@ -76,7 +76,9 @@ export function createApp(options = {}) {
   const dataDir = options.dataDir || process.env.HIVE_DATA_DIR || join(project, 'data');
   const filePolicy=new FilePolicy(dataDir,{...options.fileOptions,overrides:{...options.fileOptions?.overrides,...conversationOptions.attachmentOptions}});
   const fileTransfers=new FileTransfers({dataDir,policy:filePolicy,diskProbe:options.fileOptions?.diskProbe});
-  const capability = conversationOptions.capability || capabilityChecker({ dataDir });
+  const baseConfig={model:modelConfig.model,...(process.env.DEEPSEEK_BASE_URL?{baseUrl:process.env.DEEPSEEK_BASE_URL}:{})},conversationConfig={...baseConfig,...conversationOptions.config},coreConfig={...baseConfig,...coreOptions.config};
+  const capability = harnessBoundary({dataDir,config:conversationConfig,permissions:{mode:'conversation'},capability:conversationOptions.capability}).capability;
+  const coreCapability=coreOptions.capability||conversationOptions.capability||harnessBoundary({dataDir,config:coreConfig,permissions:coreOptions.permissions||{mode:'conversation'}}).capability;
   const blobs = new ArtifactStore(dataDir,{policy:filePolicy,transfers:fileTransfers}), verifiers = new VerifierRegistry().register(createCsvVerifier({ openSource: (ref,options) => blobs.openStream(ref.digest,options) }));
   const coordinator = createCoordinator({ dataDir, legacyOptions: {
     harness: modelConfig.ready,
@@ -87,12 +89,12 @@ export function createApp(options = {}) {
   }, coreFactory: ({ repository, models, gates }) => {
     const runtime = new Runtime({ repository });
     verifiers.register(createWorkspaceVerifier({ runtime, dataDir }));
-    createExecutionHarness(runtime, { dataDir, models, gates, verifiers, capability,blobs, config: { permissions:true,model: modelConfig.model, ...(process.env.DEEPSEEK_BASE_URL ? { baseUrl: process.env.DEEPSEEK_BASE_URL } : {}) }, ...coreOptions });
+    createExecutionHarness(runtime, { dataDir, models, gates, verifiers,blobs, permissions:{mode:'conversation'},...coreOptions,config:coreConfig,capability:coreCapability });
     return runtime;
   } });
   const swarm = coordinator.legacy;
   coordinator.filePolicy=filePolicy;coordinator.fileTransfers=fileTransfers;coordinator.addService({async close(){await coordinator.conversations?.local.close();await Promise.all([blobs.documents.close(),fileTransfers.close()]);await filePolicy.close();}});
-  coordinator.conversations = new ConversationService({ runtime: coordinator.core, models: coordinator.models, gates: coordinator.gates, dataDir, verifiers, capability,blobs,filePolicy,fileTransfers, config: { model: modelConfig.model, ...(process.env.DEEPSEEK_BASE_URL ? { baseUrl: process.env.DEEPSEEK_BASE_URL } : {}) }, ...conversationOptions });
+  coordinator.conversations = new ConversationService({ runtime: coordinator.core, models: coordinator.models, gates: coordinator.gates, dataDir, verifiers, capability,blobs,filePolicy,fileTransfers,...conversationOptions,config:conversationConfig });
   coordinator.addService(coordinator.conversations);coordinator.core.local=coordinator.conversations.local;coordinator.addService(coordinator.conversations.local);
   coordinator.workspace=new WorkspaceRecords(coordinator);
   coordinator.conversations.workspace=coordinator.workspace;

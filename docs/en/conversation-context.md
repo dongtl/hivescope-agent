@@ -2,6 +2,8 @@
 
 [简体中文](../conversation-context.md) · [Documentation](../README.md)
 
+Work and source previews share a 16 KiB budget measured from actual UTF-8 JSON. The selected work and its verified outputs take priority; omission counts are explicit, not deleted history. `hive.progress` uses the same budget. `workCatalog.path` is a pinned read-only JSONL catalog; each entry exposes a `detailPath` for complete team, task, draft, artifact and pending-question metadata through existing `file.read` offset/length/nextOffset reads. Refresh creates a new version without changing earlier pins. Reads and stream chunks recheck deletion, withdrawal and cancellation. Discovering metadata does not grant unselected work output bytes. Selected-or-single-work output grants, official Harness history and application transcript access remain intact.
+
 The assistant continues the same DeepSeek Harness native session. Ordinary follow-up turns no longer resend the database's last 12 messages in every input JSON. Harness maintains/resumes native history and manages its context. Failure to resume is explicit; the application does not silently replace the session with a truncated transcript.
 
 Each turn retains its current message, authorized source catalog and current work facts. Visible answers may be corrected from actual control receipts, clarification or display limits. `applicationUpdates` synchronize those corrections by message ID. Pending IDs clear only after successful input, checkpoint, tool receipts and turn completion. Failure, interruption and unknown outcomes retain them for reconciled retry. Corrections produced during a turn remain for the next turn.

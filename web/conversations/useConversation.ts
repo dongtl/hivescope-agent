@@ -1,7 +1,7 @@
 import { tr, useLocale, getLocale, systemText, formatClock } from "../i18n";
 import type { FileSettingsSnapshot } from '../workspace/FileSettings';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { api, uid, ApiError, bytes, type Conversation, type ConversationSnapshot, type Message, type Upload, type Attachment } from './model';
+import { api, uid, ApiError, bytes, type Conversation, type ConversationSnapshot, type Message, type Upload, type Attachment, type WorkIntent } from './model';
 export function useConversation(initialId: string | null, projectId = 'project_personal') {
     const [id, setId] = useState(initialId), [snapshot, setSnapshot] = useState<ConversationSnapshot | null>(null), [list, setList] = useState<Conversation[]>([]), [connection, setConnection] = useState('connecting'), [error, setError] = useState(''), [uploads, setUploads] = useState<Upload[]>([]);
     const submittedLocales = useRef(new Map<string,string|undefined>());
@@ -127,6 +127,7 @@ export function useConversation(initialId: string | null, projectId = 'project_p
         clientId: string;
         executionId?: string;
         newWork?: boolean;
+        workIntent?: WorkIntent;
         questionId?: string;
         locale?: string;
     }) => { const submitted={...input};if(!Object.hasOwn(input,'locale')){if(!submittedLocales.current.has(input.clientId))submittedLocales.current.set(input.clientId,getLocale());submitted.locale=submittedLocales.current.get(input.clientId);} const epoch = generation.current, target = await ensure(); if (epoch === generation.current)
@@ -141,7 +142,7 @@ export function useConversation(initialId: string | null, projectId = 'project_p
         await refresh(target).catch(() => { });
         return false;
     } };
-    const retry = (message: Message) => send({ clientId: message.clientId!, text: message.requestText ?? message.text, attachmentIds: message.attachmentIds || [], executionId: message.executionId, newWork: message.newWork, questionId: message.questionId, locale:message.locale });
+    const retry = (message: Message) => send({ clientId: message.clientId!, text: message.requestText ?? message.text, attachmentIds: message.attachmentIds || [], executionId: message.executionId, newWork: message.newWork, workIntent:message.workIntent, questionId: message.questionId, locale:message.locale });
     const upload = async (file: File, clientId = uid()) => {
         const epochBefore = generation.current, settings = await api<FileSettingsSnapshot>('/settings/files');
         if (epochBefore !== generation.current)

@@ -15,7 +15,7 @@ async function fixture(t,{failApply=false,beforeApply,coreOptions={}}={}){
    if(value.message.text==='start-worker')await toolHost.invoke({...session,requestId,callId:'start-'+requestId,tool:'hive.startExecution',args:{goal:'Check worker permission ownership',attachmentIds:[],acceptance:{verifierId:'human',description:'Check ownership'}},signal});
    if(value.message.text==='approval'){
     const context=await permissionHost.context(session),approvalId='approval-'+requestId;
-    const decision=await permissionHost.request({...context,...session,requestId},{approvalId,requestId,rootSessionId:session.nativeSessionId,sessionId:session.nativeSessionId,callId:'call-'+requestId,toolName:'exec_command',arguments:{command:'echo approval-fixture'}},{signal});
+    const decision=await permissionHost.request({...context,...session,requestId},{approvalId,requestId,rootSessionId:session.nativeSessionId,sessionId:session.nativeSessionId,callId:'call-'+requestId,toolName:'exec_command',cwd:context.workingDirectory,arguments:{command:'echo approval-fixture'}},{signal});
     await permissionHost.delivered(context,approvalId,{outcome:decision.outcome,delivered:true});
     if(signal.aborted)throw Object.assign(Error('stopped'),{code:'INTERRUPTED'});
    }
@@ -50,7 +50,7 @@ test('permission_menu_changes_a_plain_chat_with_native_receipt_and_optimistic_id
 test('approval_cards_persist_and_answers_cannot_cross_chats_or_repeat_a_grant',async t=>{
  const f=await fixture(t);assert.ok(f.service.permissions,'Connect the durable permission service');
  await f.service.sendMessage(f.id,{clientId:'approval-message-one',text:'approval'});const row=await pending(f);
- assert.equal(row.toolName,'exec_command');assert.deepEqual(row.arguments,{command:'echo approval-fixture'});
+ assert.equal(typeof row.cwd,'string');assert.ok(row.cwd.length>0);assert.equal(row.toolName,'exec_command');assert.deepEqual(row.arguments,{command:'echo approval-fixture'});
  const other=await f.create(),path='/api/conversations/'+f.id+'/approvals/'+row.id+'/decision';
  const answer={clientId:'approval-answer-one',expectedRevision:row.permissionRevision,outcome:'allowed-once'};
  assert.equal((await f.request('/api/conversations/'+other.conversation.id+'/approvals/'+row.id+'/decision',answer)).data.code,'APPROVAL_NOT_FOUND');

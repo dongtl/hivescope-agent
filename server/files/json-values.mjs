@@ -4,8 +4,10 @@ import {fail} from '../core/contracts.mjs';
 
 // Untrusted generated JSON is parsed with bounded chunks, no assembled objects,
 // a depth limit, and a separate V8 heap. Only the two compared fields leave it.
+// The evaluated bootstrap imports only this trusted module URL; generated JSON stays in postMessage chunks.
+// This accepts stdin hosts while retaining Node's own inherited-option and permission handling.
 export async function numericJsonValues(input,{signal,timeoutMs=600000}={}){
- const source=await input,worker=new Worker(new URL(import.meta.url),{workerData:{numericFields:true},resourceLimits:{maxOldGenerationSizeMb:32,maxYoungGenerationSizeMb:8}});let waiter,sequence=0,failed;
+ const source=await input,worker=new Worker('import('+JSON.stringify(import.meta.url)+')',{eval:true,workerData:{numericFields:true},resourceLimits:{maxOldGenerationSizeMb:32,maxYoungGenerationSizeMb:8}});let waiter,sequence=0,failed;
  const rejectAll=error=>{failed=error;waiter?.reject(error);waiter=null;};
  worker.on('message',message=>{if(message.error){rejectAll(Object.assign(new Error(message.error),{code:'INVALID_SUMMARY'}));return;}if(waiter&&message.id===waiter.id){const active=waiter;waiter=null;active.resolve(message.value);}});worker.on('error',rejectAll);worker.on('exit',code=>{if(code!==0)rejectAll(Object.assign(new Error('JSON parser exited'),{code:'INVALID_SUMMARY'}));});
  const abort=()=>{source.destroy?.(signal?.reason);rejectAll(signal?.reason||new DOMException('JSON verification cancelled','AbortError'));void worker.terminate();};signal?.addEventListener('abort',abort,{once:true});const timer=setTimeout(abort,timeoutMs);timer.unref();

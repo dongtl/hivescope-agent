@@ -180,3 +180,92 @@ test('restart uncertainty blocks new dispatch until the old native process is ac
   try { await executor.start(); await sleep(60); assert.equal(calls, 0); assert.equal(f.runtime.read(other).tasks[0].status, 'ready'); }
   finally { f.runtime.unaccountedNative?.clear(); await executor.close(); gates.close(); models.close(); }
 });
+
+for(const legacyPaused of [false,true])test('terminal_native_receipts_clear_stale_pending_effects_'+legacyPaused,async t=>{
+ const f=await startFixture(t),task=f.runtime.read(f.executionId).tasks[0],fence=f.runtime.leaseTask({executionId:f.executionId,taskId:task.id,agentId:f.queen.id}),receipts=new CoreToolReceipts(f.runtime),key=JSON.stringify([f.queen.scopeId,f.queen.activationId,'late-native']);
+ const receipt={callId:'late-native',scopeId:f.queen.scopeId,activationId:f.queen.activationId,requestId:fence.attemptId,tool:'pwsh',native:true,state:'started'};
+ await receipts.set(key,receipt);let restored=0;const adapter={async inspectSession(){return {state:'stopped'};},async resume(ref){restored++;return ref;},async checkpoint(ref){return ref;}};
+ await f.runtime.reconcileExecution(f.executionId,{adapter});assert.equal(f.runtime.read(f.executionId).tasks[0].status,'unknown');
+ await receipts.set(key,{...receipt,state:'failed',resultSummary:{native:true,state:'failed',errorCode:'ABORTED'}});
+ f.runtime.update(f.executionId,{kind:'fixture.pause'},s=>{const t=s.tasks[0];t.held=true;t.holds=['preserved-pause'];if(legacyPaused){t.status='paused';t.ownerId=null;t.attemptId=null;t.queuedAgentId=f.queen.id;}s.controls.push({id:'preserved-pause',action:'pause',state:'unknown',target:{kind:'execution',id:f.executionId},taskIds:[task.id],runningTaskIds:[task.id]});});
+ await f.runtime.reconcileExecution(f.executionId,{adapter});const now=f.runtime.read(f.executionId).tasks[0];assert.deepEqual(now.pendingEffects,[]);assert.equal(now.nativeStopConfirmed,true);assert.equal(now.status,'paused');assert.deepEqual(now.holds,['preserved-pause']);assert.equal(restored,legacyPaused?0:1);assert.equal((await receipts.get(key)).state,'failed');
+ await f.command('execution.revise',{executionId:f.executionId,taskIds:[task.id],goal:'repair the original work'});await Promise.all(f.runtime.pendingControls||[]);assert.equal(f.runtime.read(f.executionId).tasks[0].taskVersion,2);
+});
+test('missing_native_receipt_never_clears_a_persisted_pending_effect',async t=>{
+ const f=await startFixture(t),task=f.runtime.read(f.executionId).tasks[0];f.runtime.leaseTask({executionId:f.executionId,taskId:task.id,agentId:f.queen.id});
+ f.runtime.update(f.executionId,{kind:'fixture.unknown'},s=>{Object.assign(s.tasks[0],{status:'unknown',nativeStopConfirmed:true,pendingEffects:['missing-native']});});
+ await f.runtime.reconcileExecution(f.executionId,{adapter:{async inspectSession(){return {state:'stopped'};},async resume(r){return r;},async checkpoint(r){return r;}}});const now=f.runtime.read(f.executionId).tasks[0];assert.equal(now.status,'unknown');assert.deepEqual(now.pendingEffects,['missing-native']);
+});
+
+test('resolving_one_published_cleanup_does_not_hide_another_unknown_cleanup',async t=>{
+ const {work}=await import('./helpers/core-runtime.mjs'),f=await startFixture(t),root=f.runtime.read(f.executionId).tasks[0],other=(await f.command('task.delegate',work(f.executionId,f.queen.teamId))).result.taskId;
+ f.runtime.leaseTask({executionId:f.executionId,taskId:root.id,agentId:f.queen.id});
+ f.runtime.update(f.executionId,{kind:'fixture.two_deliveries'},s=>{for(const task of s.tasks)Object.assign(task,{status:'done',outputVerified:true,cleanupState:'unknown',nativeStopConfirmed:false});});
+ let inspections=0;
+ await f.runtime.reconcileExecution(f.executionId,{adapter:{async inspectSession(){return {state:++inspections===1?'stopped':'running'};}}});
+ const s=f.runtime.read(f.executionId);assert.equal(s.tasks.find(t=>t.id===root.id).cleanupState,'settled');assert.equal(s.tasks.find(t=>t.id===other).cleanupState,'unknown');assert.equal(s.execution.status,'needs_attention');
+});
+
+
+for(const [name,effects] of [
+ ['empty',[]],['blank',[{callId:'missing-call',resolution:'succeeded',evidence:' '}]],
+ ['foreign',[{callId:'other-call',resolution:'succeeded',evidence:'checked'}]],
+ ['duplicate',[{callId:'missing-call',resolution:'succeeded',evidence:'checked'},{callId:'missing-call',resolution:'failed',evidence:'checked'}]],
+])test('missing_effect_requires_complete_evidence_'+name,async t=>{
+ const f=await startFixture(t),task=f.runtime.read(f.executionId).tasks[0];f.runtime.leaseTask({executionId:f.executionId,taskId:task.id,agentId:f.queen.id});
+ f.runtime.update(f.executionId,{kind:'fixture.missing_effect'},s=>Object.assign(s.tasks[0],{status:'unknown',held:true,nativeStopConfirmed:true,pendingEffects:['missing-call']}));
+ const before=f.runtime.snapshot(f.executionId).tasks[0];
+ await assert.rejects(f.command('human.answer',{executionId:f.executionId,taskId:task.id,effects}),{code:'EVIDENCE_REQUIRED'});
+ assert.deepEqual(f.runtime.read(f.executionId).tasks[0],before);
+});
+
+for(const legacyPause of [false,true])test('missing_effect_evidence_is_audited_and_explicit_holds_survive_'+legacyPause,async t=>{
+ const f=await startFixture(t),task=f.runtime.read(f.executionId).tasks[0],fence=f.runtime.leaseTask({executionId:f.executionId,taskId:task.id,agentId:f.queen.id});
+ f.runtime.update(f.executionId,{kind:'fixture.missing_effect'},s=>{
+  Object.assign(s.tasks[0],{status:'unknown',held:true,nativeStopConfirmed:true,pendingEffects:['missing-call']});delete s.tasks[0].holds;
+  if(legacyPause)s.controls.push({id:'explicit-pause',action:'pause',state:'settled',target:{kind:'task',id:task.id},taskIds:[task.id]});
+ });
+ await f.command('human.answer',{executionId:f.executionId,taskId:task.id,effects:[{callId:'missing-call',resolution:'succeeded',evidence:'Compared the written file hash and owned operation log.'}]});
+ const next=f.runtime.read(f.executionId).tasks[0];assert.deepEqual(next.pendingEffects,[]);assert.equal(next.status,legacyPause?'paused':'blocked');assert.equal(next.held,legacyPause);
+ assert.equal(next.effectReconciliations.length,1);assert.equal(next.effectReconciliations[0].callId,'missing-call');assert.equal(next.effectReconciliations[0].requestId,fence.attemptId);assert.equal(next.effectReconciliations[0].scopeId,task.scopeId);assert.equal(next.effectReconciliations[0].missingReceipt,true);
+ assert.equal(next.effectReconciliations[0].actorId,f.human.id);assert.match(next.effectReconciliations[0].evidence,/file hash/);
+ if(legacyPause){assert.deepEqual(next.holds,['explicit-pause']);await assert.rejects(f.command('control.resume',{executionId:f.executionId,target:{kind:'task',id:task.id}}),{code:'REVISION_REQUIRED'});await f.command('execution.revise',{executionId:f.executionId,taskIds:[task.id],goal:'Explicitly revised after operation review'});await Promise.all(f.runtime.pendingControls||[]);await f.command('control.resume',{executionId:f.executionId,target:{kind:'task',id:task.id}});assert.equal(f.runtime.read(f.executionId).tasks[0].status,'ready');}
+});
+
+test('human_cleanup_review_does_not_clear_another_published_cleanup',async t=>{
+ const {work}=await import('./helpers/core-runtime.mjs'),f=await startFixture(t),root=f.runtime.read(f.executionId).tasks[0];
+ await f.command('task.delegate',work(f.executionId,f.queen.teamId));await f.command('task.delegate',work(f.executionId,f.queen.teamId));
+ f.runtime.leaseTask({executionId:f.executionId,taskId:root.id,agentId:f.queen.id});
+ f.runtime.update(f.executionId,{kind:'fixture.multiple_cleanup'},s=>{for(const task of s.tasks.slice(0,2))Object.assign(task,{status:'done',outputVerified:true,cleanupState:'unknown',nativeStopConfirmed:true});});
+ await f.command('human.answer',{executionId:f.executionId,taskId:root.id,effects:[]});
+ const s=f.runtime.read(f.executionId);assert.equal(s.tasks[0].cleanupState,'settled');assert.equal(s.tasks[1].cleanupState,'unknown');assert.equal(s.execution.status,'needs_attention');
+});
+
+
+test('missing_operation_identity_requires_explicit_revision_before_resuming',async t=>{
+ const {planDispatch}=await import('../server/core/scheduler.mjs'),f=await startFixture(t),task=f.runtime.read(f.executionId).tasks[0];
+ f.runtime.leaseTask({executionId:f.executionId,taskId:task.id,agentId:f.queen.id});
+ f.runtime.update(f.executionId,{kind:'fixture.missing_identity'},s=>Object.assign(s.tasks[0],{status:'unknown',held:true,nativeStopConfirmed:true,pendingEffects:['missing-call']}));
+ await f.command('human.answer',{executionId:f.executionId,taskId:task.id,effects:[{callId:'missing-call',resolution:'succeeded',evidence:'Inspected actual private copy; the original detailed receipt was lost.'}]});
+ await assert.rejects(f.command('control.resume',{executionId:f.executionId,target:{kind:'task',id:task.id}}),{code:'REVISION_REQUIRED'});
+ assert.throws(()=>f.runtime.leaseTask({executionId:f.executionId,taskId:task.id,agentId:f.queen.id}),{code:'REVISION_REQUIRED'});
+ const view=f.runtime.snapshot(f.executionId);view.execution.status='running';view.tasks[0].status='ready';view.tasks[0].held=false;
+ const resources={processes:{active:0,queued:0,limit:2},models:{active:0,queued:0,limit:2},tools:{active:0,queued:0,limit:2}};
+ assert.equal(planDispatch(view,resources,Date.now()+3000).find(d=>d.workIds.includes(task.id)).resultingChange.dispatch,false);
+ await f.command('execution.revise',{executionId:f.executionId,taskIds:[task.id],goal:'Complete a newly stated operation after the reviewed result'});
+ await Promise.all(f.runtime.pendingControls||[]);
+ assert.equal(f.runtime.read(f.executionId).tasks[0].taskVersion,2);
+ assert.ok(planDispatch(f.runtime.read(f.executionId),resources,Date.now()+3000).some(d=>d.workIds.includes(task.id)&&d.resultingChange.dispatch));
+});
+
+
+test('reviewed_missing_cleanup_on_done_task_does_not_block_resuming_independent_work',async t=>{
+ const {work}=await import('./helpers/core-runtime.mjs'),f=await startFixture(t),root=f.runtime.read(f.executionId).tasks[0];
+ await f.command('task.delegate',work(f.executionId,f.queen.teamId));f.runtime.leaseTask({executionId:f.executionId,taskId:root.id,agentId:f.queen.id});
+ f.runtime.update(f.executionId,{kind:'fixture.accepted_cleanup'},s=>{Object.assign(s.tasks[0],{status:'done',outputVerified:true,cleanupState:'unknown',nativeStopConfirmed:true,pendingEffects:['lost-after-delivery']});s.artifacts.push({id:'accepted',path:'accepted.txt',digest:'a'.repeat(64),verified:true,status:'published'});});
+ await f.command('control.pause',{executionId:f.executionId,target:{kind:'execution',id:f.executionId}});await Promise.all(f.runtime.pendingControls||[]);
+ await f.command('human.answer',{executionId:f.executionId,taskId:root.id,effects:[{callId:'lost-after-delivery',resolution:'succeeded',evidence:'Accepted artifact and stopped original process verified.'}]});
+ await f.command('control.resume',{executionId:f.executionId,target:{kind:'execution',id:f.executionId}});
+ const s=f.runtime.read(f.executionId);assert.equal(s.tasks[0].status,'done');assert.equal(s.tasks[0].taskVersion,root.taskVersion);assert.equal(s.tasks[0].cleanupState,'settled');assert.equal(s.artifacts[0].id,'accepted');assert.equal(s.tasks[1].status,'ready');assert.equal(s.execution.status,'running');
+});
+

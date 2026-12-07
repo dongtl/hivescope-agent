@@ -9,3 +9,9 @@ __pycache__/
 
 # Private overrides; config/env.example is the tracked public template.
 .env.*
+
+# Private implementation ledgers and review scratch.
+.superpowers/
+
+# Private complete backup bundles at any configured data-root depth.
+hivescope-backups/

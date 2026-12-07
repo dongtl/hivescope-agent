@@ -25,14 +25,14 @@ async function candidateFiles(root, prefix = '') {
   }
   return files;
 }
-export async function checkWorkspace({ baselines, tests, candidate, scratchRoot,blobs,signal,runCheck }) {
+export async function checkWorkspace({ baselines, tests, protectedPaths=[], candidate, scratchRoot,blobs,signal,runCheck }) {
   await mkdir(scratchRoot, { recursive: true });
   const root = await mkdtemp(join(scratchRoot, 'check-'));
   try {
     const policy=blobs?.policy||new FilePolicy(scratchRoot),transfers=blobs?.transfers||new FileTransfers({dataDir:scratchRoot,policy});
     const baselineMap=new Map();
     for(const f of baselines){const path=artifactPath(f.path),key=path.toLowerCase();if(baselineMap.has(key)&&baselineMap.get(key).digest!==f.digest)fail('AMBIGUOUS_MATERIAL_PATH');baselineMap.set(key,{...f,path});}
-    const testKeys=new Set(tests.map(p=>artifactPath(p).toLowerCase()));
+    const testKeys=new Set([...tests,...protectedPaths].map(p=>artifactPath(p).toLowerCase()));
     if(!tests.length||tests.some(p=>!baselineMap.has(p.toLowerCase())))fail('CHECKER_NOT_FOUND');
     for(const f of baselineMap.values()){const result=await copyDescriptor(f,join(root,f.path),{transfers,signal});if(result.digest!==f.digest)fail('BLOB_INTEGRITY');}
     const output=candidate.files||await candidateFiles(candidate.root),seen=new Set();let size=0;
@@ -66,16 +66,22 @@ async function copyDescriptor(file,target,{transfers,signal}){
 }
 export function createWorkspaceVerifier({ runtime, dataDir }) {
   const scratchRoot = resolve(dataDir, 'core/checks/runs');
+  function connectedRef(task){
+    if(task.acceptance.workspaceRef)return task.acceptance.workspaceRef;
+    const refs=task.inputs.filter(ref=>runtime.local?.index.has(ref.id));
+    if(refs.length>1)fail('AMBIGUOUS_WORKSPACE_INPUT','Choose an explicit project snapshot for uploaded acceptance checks');
+    return refs[0];
+  }
   async function configuration(task, executionId) {
-    const tests = task.acceptance.testRefs || [];
+    const tests = task.acceptance.testRefs || [],support=task.acceptance.supportRefs||[];
     const sources=new Map(),rank={attachment:0,candidate:1,artifact:2};
-    const projectRef=task.acceptance.workspaceRef;let projectTests=[];
-    if(projectRef){runtime.local.projectTests(runtime.read(executionId).execution.conversationId,projectRef,task.acceptance.testPaths);if(!task.inputs.some(r=>sameRef(r,projectRef)))fail('SCOPE_DENIED');const manifest=await runtime.local.manifest(projectRef),tree=await runtime.local.inputTree(runtime,{executionId,ref:projectRef,inputs:task.inputs});for(const f of tree.files)sources.set(f.path.toLowerCase(),{...f,blobPath:runtime.artifacts.blobs.path(f.digest),priority:-1});projectTests=(task.acceptance.testPaths||[]).map(artifactPath).map(path=>{const f=manifest.files.find(f=>f.path===path);if(!f)fail('CHECKER_NOT_FOUND');return {...f,blobPath:runtime.artifacts.blobs.path(f.digest)};});}
+    const projectRef=connectedRef(task);let projectTests=[];
+    if(projectRef){runtime.local.commandPermission(runtime.read(executionId).execution.conversationId,runtime.local.index.get(projectRef.id).connectionId);if(task.acceptance.testPaths?.length)runtime.local.projectTests(runtime.read(executionId).execution.conversationId,projectRef,task.acceptance.testPaths);if(!task.inputs.some(r=>sameRef(r,projectRef)))fail('SCOPE_DENIED');const manifest=await runtime.local.manifest(projectRef),tree=await runtime.local.inputTree(runtime,{executionId,ref:projectRef,inputs:task.inputs});for(const f of tree.files)sources.set(f.path.toLowerCase(),{...f,blobPath:runtime.artifacts.blobs.path(f.digest),priority:-1});projectTests=(task.acceptance.testPaths||[]).map(artifactPath).map(path=>{const f=manifest.files.find(f=>f.path===path);if(!f)fail('CHECKER_NOT_FOUND');return {...f,blobPath:runtime.artifacts.blobs.path(f.digest)};});}
     for(const ref of task.inputs){
-      if(projectRef)continue;
-      if(runtime.local?.index.has(ref.id)||runtime.artifacts.describeMaterial(ref,executionId).workspaceDelta)continue;
+      if(runtime.local?.index.has(ref.id)||projectRef&&ref.kind==='artifact'||runtime.artifacts.describeMaterial(ref,executionId).workspaceDelta)continue;
       const material=runtime.artifacts.describeMaterial(ref,executionId),path=artifactPath(material.path),key=path.toLowerCase(),previous=sources.get(key),priority=rank[ref.kind]??-1;
       const entry={path,digest:material.digest,blobPath:runtime.artifacts.blobs.path(material.digest),ref,priority};
+      if(projectRef&&previous&&previous.digest!==entry.digest)fail('AMBIGUOUS_MATERIAL_PATH','Uploaded source differs from the effective native project file: '+path);
       if(!previous||priority>previous.priority||priority===previous.priority&&ref.id===previous.ref.id&&ref.version>previous.ref.version)sources.set(key,entry);
       else if(priority===previous.priority&&ref.id!==previous.ref.id&&ref.digest!==previous.ref.digest)fail('AMBIGUOUS_MATERIAL_PATH');
     }
@@ -84,19 +90,20 @@ export function createWorkspaceVerifier({ runtime, dataDir }) {
       const material=runtime.artifacts.describeMaterial(ref,executionId),path=artifactPath(material.path);
       sources.set(path.toLowerCase(),{path,digest:material.digest,blobPath:runtime.artifacts.blobs.path(material.digest)});return path;
     });
+    const protectedPaths=support.map(ref=>{if(!task.inputs.some(r=>sameRef(r,ref)))fail('SCOPE_DENIED');const m=runtime.artifacts.describeMaterial(ref,executionId),path=artifactPath(m.path);sources.set(path.toLowerCase(),{path,digest:m.digest,blobPath:runtime.artifacts.blobs.path(m.digest)});return path;});
     for(const f of projectTests)sources.set(f.path.toLowerCase(),f);
     const runCheck=projectRef?async({root,tests,signal})=>{const conversationId=runtime.read(executionId).execution.conversationId,c=runtime.local.projectTests(conversationId,projectRef,tests),quote=arg=>process.platform==='win32'?"'"+arg.replaceAll("'","''")+"'":"'"+arg.replaceAll("'","'\\''")+"'",command=(process.platform==='win32'?'& ':'')+[process.execPath,'--test','--test-isolation=none',...tests.map(p=>'./'+p)].map(quote).join(' '),workspace={root,conversationId,connectionId:c.id,allowCommands:true,assertCurrent:()=>runtime.local.commandPermission(conversationId,c.id)},result=await runtime.local.terminal.run({workspace,owner:'verify_'+task.attemptId,operationId:randomUUID(),command,timeoutMs:20000,signal});return {passed:result.exitCode===0&&!result.cancelled&&!result.timedOut&&!result.errorCode,exitCode:result.exitCode,output:result.stdout+result.stderr,logPath:result.logPath,...(result.errorCode||result.timedOut?{error:result.errorCode||'CHECK_TIMEOUT'}:{})};}:undefined;
-    return { baselines:[...sources.values()].map(({path,digest,blobPath})=>({path,digest,blobPath})), tests:[...testPaths,...projectTests.map(f=>f.path)], scratchRoot,runCheck };
+    return { baselines:[...sources.values()].map(({path,digest,blobPath})=>({path,digest,blobPath})), tests:[...testPaths,...projectTests.map(f=>f.path)], protectedPaths,scratchRoot,runCheck };
   }
   return { id: 'workspace-tests', version: '2',
-    conversationSpec: { kind:'node-tests',description:'Run immutable uploaded Node.js tests against delivered source files. Choose the uploaded .test/.spec JS files.',example:{kind:'node-tests',testAttachmentIds:['uploaded-test-id'],description:'通过上传时的原始测试'} },
-    contract: 'acceptance={verifierId:"workspace-tests",testRefs:[exact original test MaterialRefs]}. Tests must be declared inputs. A delegated task can select only its matching original testRefs and source inputs. Write fixed modules under their original portable filenames in candidate/. Do not alter original test files. Other declared source inputs form the test workspace baseline. test.run accepts verifierId workspace-tests and current candidateRef. Independent publication re-runs the pinned original tests.',
-    materialRefs: acceptance => [...(acceptance.testRefs||[]),...(acceptance.workspaceRef?[acceptance.workspaceRef]:[])],
+    conversationSpec: { kind:'node-tests',description:'Run immutable uploaded Node.js tests against delivered source files. Choose the uploaded .test/.spec JS files; optionally freeze helper/config inputs through supportAttachmentIds.',example:{kind:'node-tests',testAttachmentIds:['uploaded-test-id'],description:'通过上传时的原始测试'} },
+    contract: 'acceptance={verifierId:"workspace-tests",testRefs:[exact original test MaterialRefs],supportRefs:[immutable helper/config MaterialRefs]}. Tests must be declared inputs. A delegated task can select only its matching original testRefs and source inputs. Write fixed modules under their original portable filenames in candidate/. Do not alter original test files. Other declared source inputs form the test workspace baseline. test.run accepts verifierId workspace-tests and current candidateRef. Independent publication re-runs the pinned original tests.',
+    materialRefs: acceptance => [...(acceptance.testRefs||[]),...(acceptance.supportRefs||[]),...(acceptance.workspaceRef?[acceptance.workspaceRef]:[])],
     supports: (_candidate, acceptance) => Array.isArray(acceptance.testRefs) && acceptance.testRefs.length > 0||!!acceptance.workspaceRef&&acceptance.testPaths?.length>0,
     fingerprint: async () => bytesDigest(await readFile(program)),
     async prepareCommand({ task, executionId, folder, candidateRoot,signal }) {
       if (task.acceptance.verifierId !== 'workspace-tests') return null;
-      const projectRef=task.acceptance.workspaceRef,workspace=projectRef?await runtime.local.activate({conversationId:runtime.read(executionId).execution.conversationId,ref:projectRef,activationId:task.attemptId,signal,inputTree:await runtime.local.inputTree(runtime,{executionId,ref:projectRef,inputs:task.inputs,signal})}):null;
+      const projectRef=connectedRef(task),workspace=projectRef?await runtime.local.activate({conversationId:runtime.read(executionId).execution.conversationId,ref:projectRef,activationId:task.attemptId,signal,inputTree:await runtime.local.inputTree(runtime,{executionId,ref:projectRef,inputs:task.inputs,signal})}):null;
       const config = { ...await configuration(task, executionId), candidate: { root: workspace?.root||candidateRoot,fullWorkspace:!!workspace } }, configPath = join(folder, 'checker.json');
       await writeFile(configPath, JSON.stringify(config), { flag: 'wx' });
       return { executable: process.execPath, args: [program, configPath],run:async({signal})=>{let candidate=config.candidate;if(workspace){const changes=await runtime.local.activations.changes(workspace,{signal}),files=[...changes.filter(c=>c.digest).map(c=>({path:c.path,filePath:c.filePath})),...await candidateFiles(candidateRoot)],seen=new Set();for(const f of files){const key=f.path.toLowerCase();if(seen.has(key))fail('AMBIGUOUS_MATERIAL_PATH');seen.add(key);}candidate={files,deletions:changes.filter(c=>c.action==='delete').map(c=>c.path)};}const result=await checkWorkspace({...config,candidate,blobs:runtime.artifacts.blobs,signal});return {exitCode:result.passed?0:1,stdout:JSON.stringify(result),stderr:''};} };

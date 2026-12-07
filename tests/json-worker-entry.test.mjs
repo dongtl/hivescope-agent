@@ -1,0 +1,11 @@
+import {mkdtemp,writeFile,rm} from 'node:fs/promises';
+import {tmpdir} from 'node:os';
+import {join,relative} from 'node:path';
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {execFileSync} from 'node:child_process';
+import {pathToFileURL} from 'node:url';
+import {resolve} from 'node:path';
+for(const inputFlag of [['--input-type=module'],['--input-type','module']])test('bounded_json_worker_accepts_embedding_from_stdin_'+inputFlag.join('_'),()=>{const module=pathToFileURL(resolve('server/files/json-values.mjs')).href,source=`import {numericJsonValues} from ${JSON.stringify(module)};import {Readable} from 'node:stream';console.log(JSON.stringify(await numericJsonValues(Readable.from(['{"count":3,"sum":42}']))));`;const output=execFileSync(process.execPath,[...inputFlag,'-'],{input:source,encoding:'utf8',windowsHide:true,timeout:10000});assert.deepEqual(JSON.parse(output),{count:3,sum:42});});
+
+test('json_worker_keeps_node_host_permissions_when_bootstrapped_from_stdin',async()=>{const base=resolve(tmpdir()),root=await mkdtemp(join(base,'hive-json-worker-')),sentinel=join(root,'synthetic-private.txt');try{await writeFile(sentinel,'synthetic sentinel only');const probe="import {isMainThread} from 'node:worker_threads';import {readFileSync} from 'node:fs';if(!isMainThread){let denied=false;try{readFileSync(process.env.HIVE_JSON_WORKER_SENTINEL);}catch(e){if(e.code==='ERR_ACCESS_DENIED')denied=true;else throw e;}if(!denied)throw Error('Host permissions were not inherited');}",module=pathToFileURL(resolve('server/files/json-values.mjs')).href,source=`import {numericJsonValues} from ${JSON.stringify(module)};import {Readable} from 'node:stream';console.log(JSON.stringify(await numericJsonValues(Readable.from(['{"count":3,"sum":42}']))));`;const output=execFileSync(process.execPath,['--permission','--allow-worker','--allow-fs-read='+resolve('.'),'--import=data:text/javascript,'+encodeURIComponent(probe),'--input-type=module','-'],{input:source,encoding:'utf8',windowsHide:true,timeout:10000,env:{...process.env,HIVE_JSON_WORKER_SENTINEL:sentinel}});assert.deepEqual(JSON.parse(output),{count:3,sum:42});}finally{const safe=relative(base,resolve(root));assert.ok(safe.startsWith('hive-json-worker-')&&!safe.includes('..')&&!safe.includes('/')&&!safe.includes('\\'));await rm(root,{recursive:true,force:true});}});

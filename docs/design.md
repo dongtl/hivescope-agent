@@ -125,3 +125,12 @@ Agent是稳定逻辑身份，Activation绑定原生会话和工具作用域；�
 监控台增加「协作请求」，可查看具体提案与执行结果、处理人工裁决、预览目标变更影响。群聊可定位请求，任务详情保留旧版本，回放按事件重建返工、成员借调和团队暂停。请求队列达到上限时保留草稿等待空位，不以重新调用工作模型的方式重试。
 
 Pen 新增 `自主协作 · 请求与决策` 画板及 `实际运行 · 自主协作请求` 浏览器预览。详细协议、默认边界与受控模型实测见 [自主协作设计](coordination.md)。
+
+
+## 从聊天接入垂类验收规则
+
+在传给主对话及执行器的同一 VerifierRegistry 上注册检查器。面向聊天的定义提供 conversationSpec（模型可见的用途和参数示例）、同步 normalizeAcceptance(value, {inputs, resolveInput})、materialRefs(acceptance)，以及原有 supports/verify。normalizeAcceptance 返回带本注册 ID 的 JSON 契约，使用 resolveInput 固定资料的 kind/id/version/digest；materialRefs 列出检查真正依赖的所有输入版本。验收函数应读取固定来源独立计算，不能只比较模型自报的“正确值”。
+
+主对话创建、修改任务使用同一契约入口。显式未知名称、冲突 kind/verifierId、错误资料版本、异步或非 JSON 结果会明确失败。自定义契约含 workspaceRef 也不会因此被改成项目测试或人工验收。既有 CSV、上传原始测试、项目原始测试、草稿及人工验收仍保留各自权限与固定输入规则。
+
+面向聊天的归一化、资料声明和判断函数计入其验收器指纹；变更契约后需要重新取得相应验证证据。未声明 conversationSpec 的核心验收器仍可由嵌入式/core API 使用，不会被聊天自动选中。扩展代码属于受信任的服务端程序；其版本、外部检查配置及固定来源应由扩展作者明确管理。

@@ -9,7 +9,7 @@ import { Runtime, CoreStore, VerifierRegistry, createResourceGates, createExecut
 import { ModelGate } from '../server/model-gate.mjs';
 import { ArtifactStore } from '../server/artifacts/store.mjs';
 import { createModelProxy } from '../server/harness/model-proxy.mjs';
-import {scopedPolicyDigest} from '../server/harness/capability.mjs';
+import {capabilityChecker,scopedPolicyDigest} from '../server/harness/capability.mjs';
 import { bytesDigest } from '../server/artifacts/store.mjs';
 import { definition, sourceFiles } from '../examples/core-code-workspace/workflow.mjs';
 const project = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -50,6 +50,7 @@ function simulatedAdapter(toolHost, roleByTask, scenario, metrics) {
     },
   };
 }
+export const createCoreValidationRelay=options=>createModelProxy({...options,allowNativeInventory:true});
 export async function runCoreValidation({ live = false, simulate = false, singleAgent = false, caseName = 'code', taskCount = 1000, dataDir = join(project, 'data/qa/core'), maxModelCalls = 48, workers = 2 } = {}) {
   if (!['code', 'data', 'scale'].includes(caseName) || (live && simulate) || ((live || singleAgent) && caseName === 'scale') || !Number.isInteger(maxModelCalls) || maxModelCalls < 1 || maxModelCalls > 128) throw Error('Invalid validation options');
   if (singleAgent) workers = 1;
@@ -61,13 +62,13 @@ export async function runCoreValidation({ live = false, simulate = false, single
   const startedAt = Date.now(), peak = { models: 0, tools: 0, processes: 0 };
   report.configuration.organization = singleAgent ? 'one logical worker, direct delivery, no teams delegated' : report.configuration.organization;
   report.configuration.singleAgent = singleAgent;
-  report.configuration.policyDigest = scopedPolicyDigest();
+  report.configuration.policyDigest = scopedPolicyDigest({permissions:true});
   try {
     if (live) {
       try { loadEnvFile(process.env.HIVE_ENV_FILE || join(project, '.env')); } catch (e) { if (e.code !== 'ENOENT') throw e; }
       if (!process.env.DEEPSEEK_API_KEY?.trim()) throw Object.assign(Error('Model credential is not configured'), { code: 'MODEL_NOT_CONFIGURED' });
       report.model = process.env.HIVE_MODEL || 'deepseek-v4-flash';
-      proxy = await createModelProxy({ upstreamBaseURL: process.env.DEEPSEEK_BASE_URL || 'https://api.deepseek.com/anthropic', maxRequests: maxModelCalls, onLimit: () => { void harness?.close().catch(() => {}); } });
+      proxy = await createCoreValidationRelay({ upstreamBaseURL: process.env.DEEPSEEK_BASE_URL || 'https://api.deepseek.com/anthropic', maxRequests: maxModelCalls, onLimit: () => { void harness?.close().catch(() => {}); } });
     }
     store = new Store(join(runDir, 'hive.sqlite')); const repository = new CoreStore(store); runtime = new Runtime({ repository });
     const command = (kind, payload, actor = human) => runtime.command({ commandId: 'qa-' + randomUUID(), actor, kind, payload });
@@ -82,7 +83,7 @@ export async function runCoreValidation({ live = false, simulate = false, single
       verifiers: [{ id: 'scale-item', version: '1', supports: () => true, async verify({ acceptance, readFile }) { const value = JSON.parse((await readFile('work/' + acceptance.index + '.json')).toString()); return { passed: value.index === acceptance.index && value.value === acceptance.index * 2 }; } }, { id: 'scale-final', version: '1', supports: () => true, async verify({ readFile }) { const value = JSON.parse((await readFile('manifest.json')).toString()); return { passed: value.completed === taskCount - 1 }; } }],
     } : await definition(caseName, { blobs, dataDir: runDir, sourceRef: refs[sources.findIndex(s => s.name === 'input.csv')] });
     for (const verifier of scenario.verifiers) verifiers.register(verifier);
-    harness = createExecutionHarness(runtime, { dataDir: runDir, models, gates, verifiers, config: live ? { apiKey: process.env.DEEPSEEK_API_KEY, model: report.model, baseUrl: proxy.url, turnTimeoutMs: 180000 } : undefined, adapterFactory: simulate ? ({ toolHost }) => simulatedAdapter(toolHost, roles, scenario, metrics) : undefined, pollMs: caseName === 'scale' ? 1 : 10 });
+    harness = createExecutionHarness(runtime, { dataDir: runDir, models, gates, verifiers, capability:simulate?()=>({ready:true,profile:'simulation'}):capabilityChecker({dataDir:process.env.HIVE_DATA_DIR||join(project,'data'),permissions:true}),config: live ? { apiKey: process.env.DEEPSEEK_API_KEY, model: report.model, baseUrl: proxy.url, turnTimeoutMs: 180000 } : undefined, adapterFactory: simulate ? ({ toolHost }) => simulatedAdapter(toolHost, roles, scenario, metrics) : undefined, pollMs: caseName === 'scale' ? 1 : 10 });
     executionId = (await command('execution.start', { conversationId, goal: singleAgent ? scenario.goals.baseline : scenario.goals.final, inputs: refs, acceptance: scenario.contracts.final })).result.executionId;
     runtime.on('event', event => { if (event.streamId === 'execution:' + executionId) { events.push(event); if (event.kind === 'task.leased') metrics.workers.add(event.data.agentId); if (gates) { peak.models = Math.max(peak.models, models.counts().active); peak.tools = Math.max(peak.tools, gates.tools.counts().active); peak.processes = Math.max(peak.processes, gates.processes.counts().active); } } });
     events.push(...repository.listEvents({ streamId: 'execution:' + executionId }));

@@ -1,3 +1,4 @@
+import {requiresTaskRevision,revisionRequiredReason} from './effects.mjs';
 import {optionalLocale} from '../i18n.mjs';
 import {reconcileDependencyGrants} from './dependency-grants.mjs';
 import {reconcileWorkState} from './work-state.mjs';
@@ -52,6 +53,7 @@ export class Runtime extends EventEmitter {
   leaseTask({ executionId, taskId, agentId, now = this.clock(), leaseMs = 240000 }) {
     return this.update(executionId, { kind: 'task.leased', payload: { taskId, agentId, now } }, (s, emit) => {
       const task = s.tasks.find(t => t.id === taskId), agent = s.agents.find(a => a.id === agentId);
+      if(requiresTaskRevision(task))fail('REVISION_REQUIRED',revisionRequiredReason);
       if (!task || !['ready', 'waiting_dependencies', 'queued'].includes(task.status) || (task.status === 'queued' && task.queuedAgentId !== agentId) || task.held || (s.execution.status !== 'running' && !(['team_chat','project_coordination'].includes(task.purpose) && ['paused', 'completed', 'cancelled','needs_attention'].includes(s.execution.status))) || !draftDependenciesReady(s,task)) fail('TASK_NOT_READY');
       if(task.contextRevoked)fail('CONTEXT_REVOKED');if(this.projects){this.projects.assertActive(this.projects.projectFor('execution',executionId));this.projects.materials.assertExecution(s,task);}
       if (!agent || !['idle', 'queued'].includes(agent.status) || agent.scopeId !== task.scopeId || task.capabilities.some(c => !agent.capabilities.includes(c))) fail('SCOPE_DENIED');
@@ -188,7 +190,7 @@ export class Runtime extends EventEmitter {
       delete payload.operationId;
       return this.command({ commandId: context.callId, actor, kind, payload });
     };
-    return { 'hive.delegate': (args, context) => invoke(args.kind === 'team' ? 'team.create' : 'task.delegate', args, context), 'hive.request': (args, context) => {
+    return { 'hive.delegate': (args, context) => invoke(args.kind === 'team' ? 'team.create' : 'task.delegate', args.kind==='team'?args:{...args,dependencyIds:args.dependencyIds===undefined?[]:args.dependencyIds,writeHints:args.writeHints===undefined?[]:args.writeHints}, context), 'hive.request': (args, context) => {
       const kind = args.commandKind || 'collaboration.request';
       if(kind.startsWith('project.'))return this.projects?.requests.native(resolveActor(context),args,context.callId)??fail('SCOPE_DENIED');
       if (!['collaboration.request', 'collaboration.respond', 'scope.share', 'team.message'].includes(kind)) fail('SCOPE_DENIED', 'Peer tools cannot invoke control-plane commands');

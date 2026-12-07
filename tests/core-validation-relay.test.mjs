@@ -1,0 +1,6 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import http from 'node:http';
+import {once} from 'node:events';
+import {createCoreValidationRelay} from '../scripts/verify-core.mjs';
+test('full_profile_core_validation_forwards_official_native_inventory_and_keeps_request_cap',async()=>{let forwarded=0,limit=0;const server=http.createServer(async(req,res)=>{for await(const chunk of req){}forwarded++;res.writeHead(200,{'content-type':'application/json'});res.end('{}');});server.listen(0,'127.0.0.1');await once(server,'listening');const proxy=await createCoreValidationRelay({upstreamBaseURL:'http://127.0.0.1:'+server.address().port+'/v1',maxRequests:1,onLimit:()=>{limit++;}});try{const body=JSON.stringify({model:'fixed-local-only',tools:[{name:'write',input_schema:{type:'object'}},{name:'apply_patch',input_schema:{type:'object'}},{name:'mcp__hive__file_read',input_schema:{type:'object'}}],messages:[]}),send=()=>fetch(proxy.url+'/messages',{method:'POST',headers:{'content-type':'application/json'},body});assert.equal((await send()).status,200);assert.equal(forwarded,1);assert.equal((await send()).status,429);assert.equal(forwarded,1);assert.equal(proxy.requests.length,1);assert.equal(limit,1);}finally{await proxy.close();server.closeAllConnections();await new Promise(r=>server.close(r));}});

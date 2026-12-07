@@ -3,6 +3,42 @@
   "scope": "Source-only project release; dependencies are installed separately. Declarations are not a full binary-closure clearance.",
   "npm": [
     {
+      "name": "@deepseek-ai/cordis",
+      "version": "4.1.0",
+      "declaredLicense": "MIT",
+      "lockPath": "node_modules/@deepseek-ai/cordis",
+      "development": false,
+      "optional": false,
+      "documents": [
+        "third_party/licenses/npm/_deepseek-ai_cordis-4.1.0/LICENSE"
+      ],
+      "textAvailability": "archived"
+    },
+    {
+      "name": "@deepseek-ai/cosmokit",
+      "version": "1.9.0",
+      "declaredLicense": "MIT",
+      "lockPath": "node_modules/@deepseek-ai/cosmokit",
+      "development": false,
+      "optional": false,
+      "documents": [
+        "third_party/licenses/npm/_deepseek-ai_cosmokit-1.9.0/LICENSE"
+      ],
+      "textAvailability": "archived"
+    },
+    {
+      "name": "@deepseek-ai/dsh-fs-patch",
+      "version": "0.2.2-rc.2",
+      "declaredLicense": "MIT",
+      "lockPath": "node_modules/@deepseek-ai/dsh-fs-patch",
+      "development": false,
+      "optional": false,
+      "documents": [
+        "third_party/licenses/npm/_deepseek-ai_dsh-fs-patch-0.2.2-rc.2/LICENSE"
+      ],
+      "textAvailability": "archived"
+    },
+    {
       "name": "@esbuild/aix-ppc64",
       "version": "0.28.2",
       "declaredLicense": "MIT",
@@ -587,6 +623,18 @@
       "textAvailability": "archived"
     },
     {
+      "name": "@standard-schema/spec",
+      "version": "1.1.0",
+      "declaredLicense": "MIT",
+      "lockPath": "node_modules/@standard-schema/spec",
+      "development": false,
+      "optional": false,
+      "documents": [
+        "third_party/licenses/npm/_standard-schema_spec-1.1.0/LICENSE"
+      ],
+      "textAvailability": "archived"
+    },
+    {
       "name": "@tailwindcss/node",
       "version": "4.3.5",
       "declaredLicense": "MIT",
@@ -814,14 +862,74 @@
       "textAvailability": "archived"
     },
     {
+      "name": "@types/debug",
+      "version": "4.1.13",
+      "declaredLicense": "MIT",
+      "lockPath": "node_modules/@types/debug",
+      "development": false,
+      "optional": false,
+      "documents": [
+        "third_party/licenses/npm/_types_debug-4.1.13/LICENSE"
+      ],
+      "textAvailability": "archived"
+    },
+    {
       "name": "@types/estree",
       "version": "1.0.11",
       "declaredLicense": "MIT",
       "lockPath": "node_modules/@types/estree",
-      "development": true,
+      "development": false,
       "optional": false,
       "documents": [
         "third_party/licenses/npm/_types_estree-1.0.11/LICENSE"
+      ],
+      "textAvailability": "archived"
+    },
+    {
+      "name": "@types/estree-jsx",
+      "version": "1.0.5",
+      "declaredLicense": "MIT",
+      "lockPath": "node_modules/@types/estree-jsx",
+      "development": false,
+      "optional": false,
+      "documents": [
+        "third_party/licenses/npm/_types_estree-jsx-1.0.5/LICENSE"
+      ],
+      "textAvailability": "archived"
+    },
+    {
+      "name": "@types/hast",
+      "version": "3.0.5",
+      "declaredLicense": "MIT",
+      "lockPath": "node_modules/@types/hast",
+      "development": false,
+      "optional": false,
+      "documents": [
+        "third_party/licenses/npm/_types_hast-3.0.5/LICENSE"
+      ],
+      "textAvailability": "archived"
+    },
+    {
+      "name": "@types/mdast",
+      "version": "4.0.4",
+      "declaredLicense": "MIT",
+      "lockPath": "node_modules/@types/mdast",
+      "development": false,
+      "optional": false,
+      "documents": [
+        "third_party/licenses/npm/_types_mdast-4.0.4/LICENSE"
+      ],
+      "textAvailability": "archived"
+    },
+    {
+      "name": "@types/ms",
+      "version": "2.1.0",
+      "declaredLicense": "MIT",
+      "lockPath": "node_modules/@types/ms",
+      "development": false,
+      "optional": false,
+      "documents": [
+        "third_party/licenses/npm/_types_ms-2.1.0/LICENSE"
       ],
       "textAvailability": "archived"
     },
@@ -830,7 +938,7 @@
       "version": "19.3.3",
       "declaredLicense": "MIT",
       "lockPath": "node_modules/@types/react",
-      "development": true,
+      "development": false,
       "optional": false,
       "documents": [
         "third_party/licenses/npm/_types_react-19.3.3/LICENSE"
@@ -850,14 +958,158 @@
       "textAvailability": "archived"
     },
     {
+      "name": "@types/unist",
+      "version": "3.0.3",
+      "declaredLicense": "MIT",
+      "lockPath": "node_modules/@types/unist",
+      "development": false,
+      "optional": false,
+      "documents": [
+        "third_party/licenses/npm/_types_unist-3.0.3/LICENSE"
+      ],
+      "textAvailability": "archived"
+    },
+    {
+      "name": "@ungap/structured-clone",
+      "version": "1.4.0",
+      "declaredLicense": "ISC",
+      "lockPath": "node_modules/@ungap/structured-clone",
+      "development": false,
+      "optional": false,
+      "documents": [
+        "third_party/licenses/npm/_ungap_structured-clone-1.4.0/LICENSE"
+      ],
+      "textAvailability": "archived"
+    },
+    {
+      "name": "bail",
+      "version": "2.0.2",
+      "declaredLicense": "MIT",
+      "lockPath": "node_modules/bail",
+      "development": false,
+      "optional": false,
+      "documents": [
+        "third_party/licenses/npm/bail-2.0.2/license"
+      ],
+      "textAvailability": "archived"
+    },
+    {
+      "name": "ccount",
+      "version": "2.0.1",
+      "declaredLicense": "MIT",
+      "lockPath": "node_modules/ccount",
+      "development": false,
+      "optional": false,
+      "documents": [
+        "third_party/licenses/npm/ccount-2.0.1/license"
+      ],
+      "textAvailability": "archived"
+    },
+    {
+      "name": "character-entities",
+      "version": "2.0.2",
+      "declaredLicense": "MIT",
+      "lockPath": "node_modules/character-entities",
+      "development": false,
+      "optional": false,
+      "documents": [
+        "third_party/licenses/npm/character-entities-2.0.2/license"
+      ],
+      "textAvailability": "archived"
+    },
+    {
+      "name": "character-entities-html4",
+      "version": "2.1.0",
+      "declaredLicense": "MIT",
+      "lockPath": "node_modules/character-entities-html4",
+      "development": false,
+      "optional": false,
+      "documents": [
+        "third_party/licenses/npm/character-entities-html4-2.1.0/license"
+      ],
+      "textAvailability": "archived"
+    },
+    {
+      "name": "character-entities-legacy",
+      "version": "3.0.0",
+      "declaredLicense": "MIT",
+      "lockPath": "node_modules/character-entities-legacy",
+      "development": false,
+      "optional": false,
+      "documents": [
+        "third_party/licenses/npm/character-entities-legacy-3.0.0/license"
+      ],
+      "textAvailability": "archived"
+    },
+    {
+      "name": "character-reference-invalid",
+      "version": "2.0.1",
+      "declaredLicense": "MIT",
+      "lockPath": "node_modules/character-reference-invalid",
+      "development": false,
+      "optional": false,
+      "documents": [
+        "third_party/licenses/npm/character-reference-invalid-2.0.1/license"
+      ],
+      "textAvailability": "archived"
+    },
+    {
+      "name": "comma-separated-tokens",
+      "version": "2.0.3",
+      "declaredLicense": "MIT",
+      "lockPath": "node_modules/comma-separated-tokens",
+      "development": false,
+      "optional": false,
+      "documents": [
+        "third_party/licenses/npm/comma-separated-tokens-2.0.3/license"
+      ],
+      "textAvailability": "archived"
+    },
+    {
       "name": "csstype",
       "version": "3.2.4",
       "declaredLicense": "MIT",
       "lockPath": "node_modules/csstype",
-      "development": true,
+      "development": false,
       "optional": false,
       "documents": [
         "third_party/licenses/npm/csstype-3.2.4/LICENSE"
+      ],
+      "textAvailability": "archived"
+    },
+    {
+      "name": "debug",
+      "version": "4.4.3",
+      "declaredLicense": "MIT",
+      "lockPath": "node_modules/debug",
+      "development": false,
+      "optional": false,
+      "documents": [
+        "third_party/licenses/npm/debug-4.4.3/LICENSE"
+      ],
+      "textAvailability": "archived"
+    },
+    {
+      "name": "decode-named-character-reference",
+      "version": "1.3.0",
+      "declaredLicense": "MIT",
+      "lockPath": "node_modules/decode-named-character-reference",
+      "development": false,
+      "optional": false,
+      "documents": [
+        "third_party/licenses/npm/decode-named-character-reference-1.3.0/license"
+      ],
+      "textAvailability": "archived"
+    },
+    {
+      "name": "dequal",
+      "version": "2.0.3",
+      "declaredLicense": "MIT",
+      "lockPath": "node_modules/dequal",
+      "development": false,
+      "optional": false,
+      "documents": [
+        "third_party/licenses/npm/dequal-2.0.3/license"
       ],
       "textAvailability": "archived"
     },
@@ -870,6 +1122,18 @@
       "optional": false,
       "documents": [
         "third_party/licenses/npm/detect-libc-2.1.2/LICENSE"
+      ],
+      "textAvailability": "archived"
+    },
+    {
+      "name": "devlop",
+      "version": "1.1.0",
+      "declaredLicense": "MIT",
+      "lockPath": "node_modules/devlop",
+      "development": false,
+      "optional": false,
+      "documents": [
+        "third_party/licenses/npm/devlop-1.1.0/license"
       ],
       "textAvailability": "archived"
     },
@@ -894,6 +1158,42 @@
       "optional": false,
       "documents": [
         "third_party/licenses/npm/esbuild-0.28.2/LICENSE.md"
+      ],
+      "textAvailability": "archived"
+    },
+    {
+      "name": "escape-string-regexp",
+      "version": "5.0.0",
+      "declaredLicense": "MIT",
+      "lockPath": "node_modules/escape-string-regexp",
+      "development": false,
+      "optional": false,
+      "documents": [
+        "third_party/licenses/npm/escape-string-regexp-5.0.0/license"
+      ],
+      "textAvailability": "archived"
+    },
+    {
+      "name": "estree-util-is-identifier-name",
+      "version": "3.0.0",
+      "declaredLicense": "MIT",
+      "lockPath": "node_modules/estree-util-is-identifier-name",
+      "development": false,
+      "optional": false,
+      "documents": [
+        "third_party/licenses/npm/estree-util-is-identifier-name-3.0.0/license"
+      ],
+      "textAvailability": "archived"
+    },
+    {
+      "name": "extend",
+      "version": "3.0.2",
+      "declaredLicense": "MIT",
+      "lockPath": "node_modules/extend",
+      "development": false,
+      "optional": false,
+      "documents": [
+        "third_party/licenses/npm/extend-3.0.2/LICENSE"
       ],
       "textAvailability": "archived"
     },
@@ -928,6 +1228,114 @@
       "optional": false,
       "documents": [
         "third_party/licenses/npm/graceful-fs-4.2.12/LICENSE.md"
+      ],
+      "textAvailability": "archived"
+    },
+    {
+      "name": "hast-util-to-jsx-runtime",
+      "version": "2.3.7",
+      "declaredLicense": "MIT",
+      "lockPath": "node_modules/hast-util-to-jsx-runtime",
+      "development": false,
+      "optional": false,
+      "documents": [
+        "third_party/licenses/npm/hast-util-to-jsx-runtime-2.3.7/license"
+      ],
+      "textAvailability": "archived"
+    },
+    {
+      "name": "hast-util-whitespace",
+      "version": "3.0.0",
+      "declaredLicense": "MIT",
+      "lockPath": "node_modules/hast-util-whitespace",
+      "development": false,
+      "optional": false,
+      "documents": [
+        "third_party/licenses/npm/hast-util-whitespace-3.0.0/license"
+      ],
+      "textAvailability": "archived"
+    },
+    {
+      "name": "html-url-attributes",
+      "version": "3.0.1",
+      "declaredLicense": "MIT",
+      "lockPath": "node_modules/html-url-attributes",
+      "development": false,
+      "optional": false,
+      "documents": [
+        "third_party/licenses/npm/html-url-attributes-3.0.1/license"
+      ],
+      "textAvailability": "archived"
+    },
+    {
+      "name": "inline-style-parser",
+      "version": "0.2.9",
+      "declaredLicense": "MIT",
+      "lockPath": "node_modules/inline-style-parser",
+      "development": false,
+      "optional": false,
+      "documents": [
+        "third_party/licenses/npm/inline-style-parser-0.2.9/LICENSE"
+      ],
+      "textAvailability": "archived"
+    },
+    {
+      "name": "is-alphabetical",
+      "version": "2.0.1",
+      "declaredLicense": "MIT",
+      "lockPath": "node_modules/is-alphabetical",
+      "development": false,
+      "optional": false,
+      "documents": [
+        "third_party/licenses/npm/is-alphabetical-2.0.1/license"
+      ],
+      "textAvailability": "archived"
+    },
+    {
+      "name": "is-alphanumerical",
+      "version": "2.0.1",
+      "declaredLicense": "MIT",
+      "lockPath": "node_modules/is-alphanumerical",
+      "development": false,
+      "optional": false,
+      "documents": [
+        "third_party/licenses/npm/is-alphanumerical-2.0.1/license"
+      ],
+      "textAvailability": "archived"
+    },
+    {
+      "name": "is-decimal",
+      "version": "2.0.1",
+      "declaredLicense": "MIT",
+      "lockPath": "node_modules/is-decimal",
+      "development": false,
+      "optional": false,
+      "documents": [
+        "third_party/licenses/npm/is-decimal-2.0.1/license"
+      ],
+      "textAvailability": "archived"
+    },
+    {
+      "name": "is-hexadecimal",
+      "version": "2.0.1",
+      "declaredLicense": "MIT",
+      "lockPath": "node_modules/is-hexadecimal",
+      "development": false,
+      "optional": false,
+      "documents": [
+        "third_party/licenses/npm/is-hexadecimal-2.0.1/license"
+      ],
+      "textAvailability": "archived"
+    },
+    {
+      "name": "is-plain-obj",
+      "version": "4.1.0",
+      "declaredLicense": "MIT",
+      "lockPath": "node_modules/is-plain-obj",
+      "development": false,
+      "optional": false,
+      "documents": [
+        "third_party/licenses/npm/is-plain-obj-4.1.0/license"
       ],
       "textAvailability": "archived"
     },
@@ -1068,6 +1476,18 @@
       "textAvailability": "archived"
     },
     {
+      "name": "longest-streak",
+      "version": "3.1.0",
+      "declaredLicense": "MIT",
+      "lockPath": "node_modules/longest-streak",
+      "development": false,
+      "optional": false,
+      "documents": [
+        "third_party/licenses/npm/longest-streak-3.1.0/license"
+      ],
+      "textAvailability": "archived"
+    },
+    {
       "name": "lucide-react",
       "version": "0.468.0",
       "declaredLicense": "ISC",
@@ -1092,6 +1512,558 @@
       "textAvailability": "archived"
     },
     {
+      "name": "markdown-table",
+      "version": "3.1.0",
+      "declaredLicense": "MIT",
+      "lockPath": "node_modules/markdown-table",
+      "development": false,
+      "optional": false,
+      "documents": [
+        "third_party/licenses/npm/markdown-table-3.1.0/license"
+      ],
+      "textAvailability": "archived"
+    },
+    {
+      "name": "mdast-util-find-and-replace",
+      "version": "3.0.5",
+      "declaredLicense": "MIT",
+      "lockPath": "node_modules/mdast-util-find-and-replace",
+      "development": false,
+      "optional": false,
+      "documents": [
+        "third_party/licenses/npm/mdast-util-find-and-replace-3.0.5/license"
+      ],
+      "textAvailability": "archived"
+    },
+    {
+      "name": "mdast-util-from-markdown",
+      "version": "2.1.0",
+      "declaredLicense": "MIT",
+      "lockPath": "node_modules/mdast-util-from-markdown",
+      "development": false,
+      "optional": false,
+      "documents": [
+        "third_party/licenses/npm/mdast-util-from-markdown-2.1.0/license"
+      ],
+      "textAvailability": "archived"
+    },
+    {
+      "name": "mdast-util-gfm",
+      "version": "3.1.0",
+      "declaredLicense": "MIT",
+      "lockPath": "node_modules/mdast-util-gfm",
+      "development": false,
+      "optional": false,
+      "documents": [
+        "third_party/licenses/npm/mdast-util-gfm-3.1.0/license"
+      ],
+      "textAvailability": "archived"
+    },
+    {
+      "name": "mdast-util-gfm-autolink-literal",
+      "version": "2.1.2",
+      "declaredLicense": "MIT",
+      "lockPath": "node_modules/mdast-util-gfm-autolink-literal",
+      "development": false,
+      "optional": false,
+      "documents": [
+        "third_party/licenses/npm/mdast-util-gfm-autolink-literal-2.1.2/license"
+      ],
+      "textAvailability": "archived"
+    },
+    {
+      "name": "mdast-util-gfm-footnote",
+      "version": "2.1.0",
+      "declaredLicense": "MIT",
+      "lockPath": "node_modules/mdast-util-gfm-footnote",
+      "development": false,
+      "optional": false,
+      "documents": [
+        "third_party/licenses/npm/mdast-util-gfm-footnote-2.1.0/license"
+      ],
+      "textAvailability": "archived"
+    },
+    {
+      "name": "mdast-util-gfm-strikethrough",
+      "version": "2.0.1",
+      "declaredLicense": "MIT",
+      "lockPath": "node_modules/mdast-util-gfm-strikethrough",
+      "development": false,
+      "optional": false,
+      "documents": [
+        "third_party/licenses/npm/mdast-util-gfm-strikethrough-2.0.1/license"
+      ],
+      "textAvailability": "archived"
+    },
+    {
+      "name": "mdast-util-gfm-table",
+      "version": "2.0.1",
+      "declaredLicense": "MIT",
+      "lockPath": "node_modules/mdast-util-gfm-table",
+      "development": false,
+      "optional": false,
+      "documents": [
+        "third_party/licenses/npm/mdast-util-gfm-table-2.0.1/license"
+      ],
+      "textAvailability": "archived"
+    },
+    {
+      "name": "mdast-util-gfm-task-list-item",
+      "version": "2.0.1",
+      "declaredLicense": "MIT",
+      "lockPath": "node_modules/mdast-util-gfm-task-list-item",
+      "development": false,
+      "optional": false,
+      "documents": [
+        "third_party/licenses/npm/mdast-util-gfm-task-list-item-2.0.1/license"
+      ],
+      "textAvailability": "archived"
+    },
+    {
+      "name": "mdast-util-mdx-expression",
+      "version": "2.0.1",
+      "declaredLicense": "MIT",
+      "lockPath": "node_modules/mdast-util-mdx-expression",
+      "development": false,
+      "optional": false,
+      "documents": [
+        "third_party/licenses/npm/mdast-util-mdx-expression-2.0.1/license"
+      ],
+      "textAvailability": "archived"
+    },
+    {
+      "name": "mdast-util-mdx-jsx",
+      "version": "3.2.2",
+      "declaredLicense": "MIT",
+      "lockPath": "node_modules/mdast-util-mdx-jsx",
+      "development": false,
+      "optional": false,
+      "documents": [
+        "third_party/licenses/npm/mdast-util-mdx-jsx-3.2.2/license"
+      ],
+      "textAvailability": "archived"
+    },
+    {
+      "name": "mdast-util-mdxjs-esm",
+      "version": "2.0.1",
+      "declaredLicense": "MIT",
+      "lockPath": "node_modules/mdast-util-mdxjs-esm",
+      "development": false,
+      "optional": false,
+      "documents": [
+        "third_party/licenses/npm/mdast-util-mdxjs-esm-2.0.1/license"
+      ],
+      "textAvailability": "archived"
+    },
+    {
+      "name": "mdast-util-phrasing",
+      "version": "4.1.0",
+      "declaredLicense": "MIT",
+      "lockPath": "node_modules/mdast-util-phrasing",
+      "development": false,
+      "optional": false,
+      "documents": [
+        "third_party/licenses/npm/mdast-util-phrasing-4.1.0/license"
+      ],
+      "textAvailability": "archived"
+    },
+    {
+      "name": "mdast-util-to-hast",
+      "version": "13.2.2",
+      "declaredLicense": "MIT",
+      "lockPath": "node_modules/mdast-util-to-hast",
+      "development": false,
+      "optional": false,
+      "documents": [
+        "third_party/licenses/npm/mdast-util-to-hast-13.2.2/license"
+      ],
+      "textAvailability": "archived"
+    },
+    {
+      "name": "mdast-util-to-markdown",
+      "version": "2.2.6",
+      "declaredLicense": "MIT",
+      "lockPath": "node_modules/mdast-util-to-markdown",
+      "development": false,
+      "optional": false,
+      "documents": [
+        "third_party/licenses/npm/mdast-util-to-markdown-2.2.6/license"
+      ],
+      "textAvailability": "archived"
+    },
+    {
+      "name": "mdast-util-to-string",
+      "version": "4.0.0",
+      "declaredLicense": "MIT",
+      "lockPath": "node_modules/mdast-util-to-string",
+      "development": false,
+      "optional": false,
+      "documents": [
+        "third_party/licenses/npm/mdast-util-to-string-4.0.0/license"
+      ],
+      "textAvailability": "archived"
+    },
+    {
+      "name": "micromark",
+      "version": "4.0.3",
+      "declaredLicense": "MIT",
+      "lockPath": "node_modules/micromark",
+      "development": false,
+      "optional": false,
+      "documents": [
+        "third_party/licenses/npm/micromark-4.0.3/license"
+      ],
+      "textAvailability": "archived"
+    },
+    {
+      "name": "micromark-core-commonmark",
+      "version": "2.0.4",
+      "declaredLicense": "MIT",
+      "lockPath": "node_modules/micromark-core-commonmark",
+      "development": false,
+      "optional": false,
+      "documents": [
+        "third_party/licenses/npm/micromark-core-commonmark-2.0.4/license"
+      ],
+      "textAvailability": "archived"
+    },
+    {
+      "name": "micromark-extension-gfm",
+      "version": "3.0.0",
+      "declaredLicense": "MIT",
+      "lockPath": "node_modules/micromark-extension-gfm",
+      "development": false,
+      "optional": false,
+      "documents": [
+        "third_party/licenses/npm/micromark-extension-gfm-3.0.0/license"
+      ],
+      "textAvailability": "archived"
+    },
+    {
+      "name": "micromark-extension-gfm-autolink-literal",
+      "version": "2.1.0",
+      "declaredLicense": "MIT",
+      "lockPath": "node_modules/micromark-extension-gfm-autolink-literal",
+      "development": false,
+      "optional": false,
+      "documents": [
+        "third_party/licenses/npm/micromark-extension-gfm-autolink-literal-2.1.0/license"
+      ],
+      "textAvailability": "archived"
+    },
+    {
+      "name": "micromark-extension-gfm-footnote",
+      "version": "2.1.0",
+      "declaredLicense": "MIT",
+      "lockPath": "node_modules/micromark-extension-gfm-footnote",
+      "development": false,
+      "optional": false,
+      "documents": [
+        "third_party/licenses/npm/micromark-extension-gfm-footnote-2.1.0/license"
+      ],
+      "textAvailability": "archived"
+    },
+    {
+      "name": "micromark-extension-gfm-strikethrough",
+      "version": "2.1.0",
+      "declaredLicense": "MIT",
+      "lockPath": "node_modules/micromark-extension-gfm-strikethrough",
+      "development": false,
+      "optional": false,
+      "documents": [
+        "third_party/licenses/npm/micromark-extension-gfm-strikethrough-2.1.0/license"
+      ],
+      "textAvailability": "archived"
+    },
+    {
+      "name": "micromark-extension-gfm-table",
+      "version": "2.1.2",
+      "declaredLicense": "MIT",
+      "lockPath": "node_modules/micromark-extension-gfm-table",
+      "development": false,
+      "optional": false,
+      "documents": [
+        "third_party/licenses/npm/micromark-extension-gfm-table-2.1.2/license"
+      ],
+      "textAvailability": "archived"
+    },
+    {
+      "name": "micromark-extension-gfm-tagfilter",
+      "version": "2.0.0",
+      "declaredLicense": "MIT",
+      "lockPath": "node_modules/micromark-extension-gfm-tagfilter",
+      "development": false,
+      "optional": false,
+      "documents": [
+        "third_party/licenses/npm/micromark-extension-gfm-tagfilter-2.0.0/license"
+      ],
+      "textAvailability": "archived"
+    },
+    {
+      "name": "micromark-extension-gfm-task-list-item",
+      "version": "2.1.0",
+      "declaredLicense": "MIT",
+      "lockPath": "node_modules/micromark-extension-gfm-task-list-item",
+      "development": false,
+      "optional": false,
+      "documents": [
+        "third_party/licenses/npm/micromark-extension-gfm-task-list-item-2.1.0/license"
+      ],
+      "textAvailability": "archived"
+    },
+    {
+      "name": "micromark-factory-destination",
+      "version": "2.0.1",
+      "declaredLicense": "MIT",
+      "lockPath": "node_modules/micromark-factory-destination",
+      "development": false,
+      "optional": false,
+      "documents": [
+        "third_party/licenses/npm/micromark-factory-destination-2.0.1/license"
+      ],
+      "textAvailability": "archived"
+    },
+    {
+      "name": "micromark-factory-label",
+      "version": "2.0.1",
+      "declaredLicense": "MIT",
+      "lockPath": "node_modules/micromark-factory-label",
+      "development": false,
+      "optional": false,
+      "documents": [
+        "third_party/licenses/npm/micromark-factory-label-2.0.1/license"
+      ],
+      "textAvailability": "archived"
+    },
+    {
+      "name": "micromark-factory-space",
+      "version": "2.1.0",
+      "declaredLicense": "MIT",
+      "lockPath": "node_modules/micromark-factory-space",
+      "development": false,
+      "optional": false,
+      "documents": [
+        "third_party/licenses/npm/micromark-factory-space-2.1.0/license"
+      ],
+      "textAvailability": "archived"
+    },
+    {
+      "name": "micromark-factory-title",
+      "version": "2.0.1",
+      "declaredLicense": "MIT",
+      "lockPath": "node_modules/micromark-factory-title",
+      "development": false,
+      "optional": false,
+      "documents": [
+        "third_party/licenses/npm/micromark-factory-title-2.0.1/license"
+      ],
+      "textAvailability": "archived"
+    },
+    {
+      "name": "micromark-factory-whitespace",
+      "version": "2.0.1",
+      "declaredLicense": "MIT",
+      "lockPath": "node_modules/micromark-factory-whitespace",
+      "development": false,
+      "optional": false,
+      "documents": [
+        "third_party/licenses/npm/micromark-factory-whitespace-2.0.1/license"
+      ],
+      "textAvailability": "archived"
+    },
+    {
+      "name": "micromark-util-character",
+      "version": "2.1.1",
+      "declaredLicense": "MIT",
+      "lockPath": "node_modules/micromark-util-character",
+      "development": false,
+      "optional": false,
+      "documents": [
+        "third_party/licenses/npm/micromark-util-character-2.1.1/license"
+      ],
+      "textAvailability": "archived"
+    },
+    {
+      "name": "micromark-util-chunked",
+      "version": "2.0.1",
+      "declaredLicense": "MIT",
+      "lockPath": "node_modules/micromark-util-chunked",
+      "development": false,
+      "optional": false,
+      "documents": [
+        "third_party/licenses/npm/micromark-util-chunked-2.0.1/license"
+      ],
+      "textAvailability": "archived"
+    },
+    {
+      "name": "micromark-util-classify-character",
+      "version": "2.0.1",
+      "declaredLicense": "MIT",
+      "lockPath": "node_modules/micromark-util-classify-character",
+      "development": false,
+      "optional": false,
+      "documents": [
+        "third_party/licenses/npm/micromark-util-classify-character-2.0.1/license"
+      ],
+      "textAvailability": "archived"
+    },
+    {
+      "name": "micromark-util-combine-extensions",
+      "version": "2.0.1",
+      "declaredLicense": "MIT",
+      "lockPath": "node_modules/micromark-util-combine-extensions",
+      "development": false,
+      "optional": false,
+      "documents": [
+        "third_party/licenses/npm/micromark-util-combine-extensions-2.0.1/license"
+      ],
+      "textAvailability": "archived"
+    },
+    {
+      "name": "micromark-util-decode-numeric-character-reference",
+      "version": "2.0.2",
+      "declaredLicense": "MIT",
+      "lockPath": "node_modules/micromark-util-decode-numeric-character-reference",
+      "development": false,
+      "optional": false,
+      "documents": [
+        "third_party/licenses/npm/micromark-util-decode-numeric-character-reference-2.0.2/license"
+      ],
+      "textAvailability": "archived"
+    },
+    {
+      "name": "micromark-util-decode-string",
+      "version": "2.0.1",
+      "declaredLicense": "MIT",
+      "lockPath": "node_modules/micromark-util-decode-string",
+      "development": false,
+      "optional": false,
+      "documents": [
+        "third_party/licenses/npm/micromark-util-decode-string-2.0.1/license"
+      ],
+      "textAvailability": "archived"
+    },
+    {
+      "name": "micromark-util-edit-map",
+      "version": "1.0.0",
+      "declaredLicense": "MIT",
+      "lockPath": "node_modules/micromark-util-edit-map",
+      "development": false,
+      "optional": false,
+      "documents": [
+        "third_party/licenses/npm/micromark-util-edit-map-1.0.0/license"
+      ],
+      "textAvailability": "archived"
+    },
+    {
+      "name": "micromark-util-encode",
+      "version": "2.0.1",
+      "declaredLicense": "MIT",
+      "lockPath": "node_modules/micromark-util-encode",
+      "development": false,
+      "optional": false,
+      "documents": [
+        "third_party/licenses/npm/micromark-util-encode-2.0.1/license"
+      ],
+      "textAvailability": "archived"
+    },
+    {
+      "name": "micromark-util-html-tag-name",
+      "version": "2.0.1",
+      "declaredLicense": "MIT",
+      "lockPath": "node_modules/micromark-util-html-tag-name",
+      "development": false,
+      "optional": false,
+      "documents": [
+        "third_party/licenses/npm/micromark-util-html-tag-name-2.0.1/license"
+      ],
+      "textAvailability": "archived"
+    },
+    {
+      "name": "micromark-util-normalize-identifier",
+      "version": "2.0.1",
+      "declaredLicense": "MIT",
+      "lockPath": "node_modules/micromark-util-normalize-identifier",
+      "development": false,
+      "optional": false,
+      "documents": [
+        "third_party/licenses/npm/micromark-util-normalize-identifier-2.0.1/license"
+      ],
+      "textAvailability": "archived"
+    },
+    {
+      "name": "micromark-util-resolve-all",
+      "version": "2.0.1",
+      "declaredLicense": "MIT",
+      "lockPath": "node_modules/micromark-util-resolve-all",
+      "development": false,
+      "optional": false,
+      "documents": [
+        "third_party/licenses/npm/micromark-util-resolve-all-2.0.1/license"
+      ],
+      "textAvailability": "archived"
+    },
+    {
+      "name": "micromark-util-sanitize-uri",
+      "version": "2.0.1",
+      "declaredLicense": "MIT",
+      "lockPath": "node_modules/micromark-util-sanitize-uri",
+      "development": false,
+      "optional": false,
+      "documents": [
+        "third_party/licenses/npm/micromark-util-sanitize-uri-2.0.1/license"
+      ],
+      "textAvailability": "archived"
+    },
+    {
+      "name": "micromark-util-subtokenize",
+      "version": "2.1.0",
+      "declaredLicense": "MIT",
+      "lockPath": "node_modules/micromark-util-subtokenize",
+      "development": false,
+      "optional": false,
+      "documents": [
+        "third_party/licenses/npm/micromark-util-subtokenize-2.1.0/license"
+      ],
+      "textAvailability": "archived"
+    },
+    {
+      "name": "micromark-util-symbol",
+      "version": "2.0.1",
+      "declaredLicense": "MIT",
+      "lockPath": "node_modules/micromark-util-symbol",
+      "development": false,
+      "optional": false,
+      "documents": [
+        "third_party/licenses/npm/micromark-util-symbol-2.0.1/license"
+      ],
+      "textAvailability": "archived"
+    },
+    {
+      "name": "micromark-util-types",
+      "version": "2.0.3",
+      "declaredLicense": "MIT",
+      "lockPath": "node_modules/micromark-util-types",
+      "development": false,
+      "optional": false,
+      "documents": [
+        "third_party/licenses/npm/micromark-util-types-2.0.3/license"
+      ],
+      "textAvailability": "archived"
+    },
+    {
+      "name": "ms",
+      "version": "2.1.3",
+      "declaredLicense": "MIT",
+      "lockPath": "node_modules/ms",
+      "development": false,
+      "optional": false,
+      "documents": [
+        "third_party/licenses/npm/ms-2.1.3/license.md"
+      ],
+      "textAvailability": "archived"
+    },
+    {
       "name": "nanoid",
       "version": "3.3.20",
       "declaredLicense": "MIT",
@@ -1100,6 +2072,30 @@
       "optional": false,
       "documents": [
         "third_party/licenses/npm/nanoid-3.3.20/LICENSE"
+      ],
+      "textAvailability": "archived"
+    },
+    {
+      "name": "parse-entities",
+      "version": "4.0.2",
+      "declaredLicense": "MIT",
+      "lockPath": "node_modules/parse-entities",
+      "development": false,
+      "optional": false,
+      "documents": [
+        "third_party/licenses/npm/parse-entities-4.0.2/license"
+      ],
+      "textAvailability": "archived"
+    },
+    {
+      "name": "@types/unist",
+      "version": "2.0.11",
+      "declaredLicense": "MIT",
+      "lockPath": "node_modules/parse-entities/node_modules/@types/unist",
+      "development": false,
+      "optional": false,
+      "documents": [
+        "third_party/licenses/npm/_types_unist-2.0.11/LICENSE"
       ],
       "textAvailability": "archived"
     },
@@ -1168,6 +2164,18 @@
       "textAvailability": "archived"
     },
     {
+      "name": "property-information",
+      "version": "7.2.0",
+      "declaredLicense": "MIT",
+      "lockPath": "node_modules/property-information",
+      "development": false,
+      "optional": false,
+      "documents": [
+        "third_party/licenses/npm/property-information-7.2.0/license"
+      ],
+      "textAvailability": "archived"
+    },
+    {
       "name": "react",
       "version": "19.3.1",
       "declaredLicense": "MIT",
@@ -1188,6 +2196,66 @@
       "optional": false,
       "documents": [
         "third_party/licenses/npm/react-dom-19.3.1/LICENSE"
+      ],
+      "textAvailability": "archived"
+    },
+    {
+      "name": "react-markdown",
+      "version": "10.1.0",
+      "declaredLicense": "MIT",
+      "lockPath": "node_modules/react-markdown",
+      "development": false,
+      "optional": false,
+      "documents": [
+        "third_party/licenses/npm/react-markdown-10.1.0/license"
+      ],
+      "textAvailability": "archived"
+    },
+    {
+      "name": "remark-gfm",
+      "version": "4.0.1",
+      "declaredLicense": "MIT",
+      "lockPath": "node_modules/remark-gfm",
+      "development": false,
+      "optional": false,
+      "documents": [
+        "third_party/licenses/npm/remark-gfm-4.0.1/license"
+      ],
+      "textAvailability": "archived"
+    },
+    {
+      "name": "remark-parse",
+      "version": "11.0.0",
+      "declaredLicense": "MIT",
+      "lockPath": "node_modules/remark-parse",
+      "development": false,
+      "optional": false,
+      "documents": [
+        "third_party/licenses/npm/remark-parse-11.0.0/license"
+      ],
+      "textAvailability": "archived"
+    },
+    {
+      "name": "remark-rehype",
+      "version": "11.1.2",
+      "declaredLicense": "MIT",
+      "lockPath": "node_modules/remark-rehype",
+      "development": false,
+      "optional": false,
+      "documents": [
+        "third_party/licenses/npm/remark-rehype-11.1.2/license"
+      ],
+      "textAvailability": "archived"
+    },
+    {
+      "name": "remark-stringify",
+      "version": "11.0.0",
+      "declaredLicense": "MIT",
+      "lockPath": "node_modules/remark-stringify",
+      "development": false,
+      "optional": false,
+      "documents": [
+        "third_party/licenses/npm/remark-stringify-11.0.0/license"
       ],
       "textAvailability": "archived"
     },
@@ -1228,6 +2296,18 @@
       "textAvailability": "archived"
     },
     {
+      "name": "space-separated-tokens",
+      "version": "2.0.2",
+      "declaredLicense": "MIT",
+      "lockPath": "node_modules/space-separated-tokens",
+      "development": false,
+      "optional": false,
+      "documents": [
+        "third_party/licenses/npm/space-separated-tokens-2.0.2/license"
+      ],
+      "textAvailability": "archived"
+    },
+    {
       "name": "stream-chain",
       "version": "4.4.2",
       "declaredLicense": "BSD-3-Clause",
@@ -1248,6 +2328,30 @@
       "optional": false,
       "documents": [
         "third_party/licenses/npm/stream-json-3.9.0/LICENSE"
+      ],
+      "textAvailability": "archived"
+    },
+    {
+      "name": "stringify-entities",
+      "version": "4.0.5",
+      "declaredLicense": "MIT",
+      "lockPath": "node_modules/stringify-entities",
+      "development": false,
+      "optional": false,
+      "documents": [
+        "third_party/licenses/npm/stringify-entities-4.0.5/license"
+      ],
+      "textAvailability": "archived"
+    },
+    {
+      "name": "style-to-object",
+      "version": "2.0.2",
+      "declaredLicense": "MIT",
+      "lockPath": "node_modules/style-to-object",
+      "development": false,
+      "optional": false,
+      "documents": [
+        "third_party/licenses/npm/style-to-object-2.0.2/LICENSE"
       ],
       "textAvailability": "archived"
     },
@@ -1288,6 +2392,30 @@
       "textAvailability": "archived"
     },
     {
+      "name": "trim-lines",
+      "version": "3.0.1",
+      "declaredLicense": "MIT",
+      "lockPath": "node_modules/trim-lines",
+      "development": false,
+      "optional": false,
+      "documents": [
+        "third_party/licenses/npm/trim-lines-3.0.1/license"
+      ],
+      "textAvailability": "archived"
+    },
+    {
+      "name": "trough",
+      "version": "2.2.0",
+      "declaredLicense": "MIT",
+      "lockPath": "node_modules/trough",
+      "development": false,
+      "optional": false,
+      "documents": [
+        "third_party/licenses/npm/trough-2.2.0/license"
+      ],
+      "textAvailability": "archived"
+    },
+    {
       "name": "typescript",
       "version": "5.9.3",
       "declaredLicense": "Apache-2.0",
@@ -1301,6 +2429,102 @@
       "textAvailability": "archived"
     },
     {
+      "name": "unified",
+      "version": "11.0.5",
+      "declaredLicense": "MIT",
+      "lockPath": "node_modules/unified",
+      "development": false,
+      "optional": false,
+      "documents": [
+        "third_party/licenses/npm/unified-11.0.5/license"
+      ],
+      "textAvailability": "archived"
+    },
+    {
+      "name": "unist-util-is",
+      "version": "6.0.1",
+      "declaredLicense": "MIT",
+      "lockPath": "node_modules/unist-util-is",
+      "development": false,
+      "optional": false,
+      "documents": [
+        "third_party/licenses/npm/unist-util-is-6.0.1/license"
+      ],
+      "textAvailability": "archived"
+    },
+    {
+      "name": "unist-util-position",
+      "version": "5.0.0",
+      "declaredLicense": "MIT",
+      "lockPath": "node_modules/unist-util-position",
+      "development": false,
+      "optional": false,
+      "documents": [
+        "third_party/licenses/npm/unist-util-position-5.0.0/license"
+      ],
+      "textAvailability": "archived"
+    },
+    {
+      "name": "unist-util-stringify-position",
+      "version": "4.0.0",
+      "declaredLicense": "MIT",
+      "lockPath": "node_modules/unist-util-stringify-position",
+      "development": false,
+      "optional": false,
+      "documents": [
+        "third_party/licenses/npm/unist-util-stringify-position-4.0.0/license"
+      ],
+      "textAvailability": "archived"
+    },
+    {
+      "name": "unist-util-visit",
+      "version": "5.2.0",
+      "declaredLicense": "MIT",
+      "lockPath": "node_modules/unist-util-visit",
+      "development": false,
+      "optional": false,
+      "documents": [
+        "third_party/licenses/npm/unist-util-visit-5.2.0/license"
+      ],
+      "textAvailability": "archived"
+    },
+    {
+      "name": "unist-util-visit-parents",
+      "version": "6.1.0",
+      "declaredLicense": "MIT",
+      "lockPath": "node_modules/unist-util-visit-parents",
+      "development": false,
+      "optional": false,
+      "documents": [
+        "third_party/licenses/npm/unist-util-visit-parents-6.1.0/license"
+      ],
+      "textAvailability": "archived"
+    },
+    {
+      "name": "vfile",
+      "version": "6.0.3",
+      "declaredLicense": "MIT",
+      "lockPath": "node_modules/vfile",
+      "development": false,
+      "optional": false,
+      "documents": [
+        "third_party/licenses/npm/vfile-6.0.3/license"
+      ],
+      "textAvailability": "archived"
+    },
+    {
+      "name": "vfile-message",
+      "version": "4.0.4",
+      "declaredLicense": "MIT",
+      "lockPath": "node_modules/vfile-message",
+      "development": false,
+      "optional": false,
+      "documents": [
+        "third_party/licenses/npm/vfile-message-4.0.4/license"
+      ],
+      "textAvailability": "archived"
+    },
+    {
       "name": "vite",
       "version": "7.3.8",
       "declaredLicense": "MIT",
@@ -1309,6 +2533,18 @@
       "optional": false,
       "documents": [
         "third_party/licenses/npm/vite-7.3.8/LICENSE.md"
+      ],
+      "textAvailability": "archived"
+    },
+    {
+      "name": "zwitch",
+      "version": "2.0.4",
+      "declaredLicense": "MIT",
+      "lockPath": "node_modules/zwitch",
+      "development": false,
+      "optional": false,
+      "documents": [
+        "third_party/licenses/npm/zwitch-2.0.4/license"
       ],
       "textAvailability": "archived"
     }
@@ -1404,6 +2640,30 @@
   ],
   "documents": [
     {
+      "id": "npm:@deepseek-ai/cordis:license",
+      "component": "@deepseek-ai/cordis",
+      "version": "4.1.0",
+      "source": "node_modules/@deepseek-ai/cordis/LICENSE",
+      "path": "third_party/licenses/npm/_deepseek-ai_cordis-4.1.0/LICENSE",
+      "sha256": "034fb52b1d57360ecbae6cb1632a88f86fd7c3d3f5631a5f082710203dda0be7"
+    },
+    {
+      "id": "npm:@deepseek-ai/cosmokit:license",
+      "component": "@deepseek-ai/cosmokit",
+      "version": "1.9.0",
+      "source": "node_modules/@deepseek-ai/cosmokit/LICENSE",
+      "path": "third_party/licenses/npm/_deepseek-ai_cosmokit-1.9.0/LICENSE",
+      "sha256": "034fb52b1d57360ecbae6cb1632a88f86fd7c3d3f5631a5f082710203dda0be7"
+    },
+    {
+      "id": "npm:@deepseek-ai/dsh-fs-patch:license",
+      "component": "@deepseek-ai/dsh-fs-patch",
+      "version": "0.2.2-rc.2",
+      "source": "node_modules/@deepseek-ai/dsh-fs-patch/LICENSE",
+      "path": "third_party/licenses/npm/_deepseek-ai_dsh-fs-patch-0.2.2-rc.2/LICENSE",
+      "sha256": "02a4a4d8618e067a703c59495da27a60e7579f70639230a35f0a0cec6ae125f4"
+    },
+    {
       "id": "npm:@jridgewell/gen-mapping:license",
       "component": "@jridgewell/gen-mapping",
       "version": "0.3.13",
@@ -1458,6 +2718,14 @@
       "source": "node_modules/@rollup/rollup-win32-x64-msvc/LICENSE.md",
       "path": "third_party/licenses/npm/_rollup_rollup-win32-x64-msvc-4.69.1/LICENSE.md",
       "sha256": "7e17e6b772ee2c6fbaaffb8b3075e34a0cbcfd5ec6d381e27693b0d737c41782"
+    },
+    {
+      "id": "npm:@standard-schema/spec:license",
+      "component": "@standard-schema/spec",
+      "version": "1.1.0",
+      "source": "node_modules/@standard-schema/spec/LICENSE",
+      "path": "third_party/licenses/npm/_standard-schema_spec-1.1.0/LICENSE",
+      "sha256": "653b779005a3a4d64a7288c940f7b9a0e8f0b1e0375f6aa6af9473caf131e564"
     },
     {
       "id": "npm:@tailwindcss/node:license",
@@ -1532,11 +2800,51 @@
       "sha256": "60e0b68c0f35c078eef3a5d29419d0b03ff84ec1df9c3f9d6e39a519a5ae7985"
     },
     {
+      "id": "npm:@types/debug:license",
+      "component": "@types/debug",
+      "version": "4.1.13",
+      "source": "node_modules/@types/debug/LICENSE",
+      "path": "third_party/licenses/npm/_types_debug-4.1.13/LICENSE",
+      "sha256": "c2cfccb812fe482101a8f04597dfc5a9991a6b2748266c47ac91b6a5aae15383"
+    },
+    {
       "id": "npm:@types/estree:license",
       "component": "@types/estree",
       "version": "1.0.11",
       "source": "node_modules/@types/estree/LICENSE",
       "path": "third_party/licenses/npm/_types_estree-1.0.11/LICENSE",
+      "sha256": "c2cfccb812fe482101a8f04597dfc5a9991a6b2748266c47ac91b6a5aae15383"
+    },
+    {
+      "id": "npm:@types/estree-jsx:license",
+      "component": "@types/estree-jsx",
+      "version": "1.0.5",
+      "source": "node_modules/@types/estree-jsx/LICENSE",
+      "path": "third_party/licenses/npm/_types_estree-jsx-1.0.5/LICENSE",
+      "sha256": "c2cfccb812fe482101a8f04597dfc5a9991a6b2748266c47ac91b6a5aae15383"
+    },
+    {
+      "id": "npm:@types/hast:license",
+      "component": "@types/hast",
+      "version": "3.0.5",
+      "source": "node_modules/@types/hast/LICENSE",
+      "path": "third_party/licenses/npm/_types_hast-3.0.5/LICENSE",
+      "sha256": "c2cfccb812fe482101a8f04597dfc5a9991a6b2748266c47ac91b6a5aae15383"
+    },
+    {
+      "id": "npm:@types/mdast:license",
+      "component": "@types/mdast",
+      "version": "4.0.4",
+      "source": "node_modules/@types/mdast/LICENSE",
+      "path": "third_party/licenses/npm/_types_mdast-4.0.4/LICENSE",
+      "sha256": "c2cfccb812fe482101a8f04597dfc5a9991a6b2748266c47ac91b6a5aae15383"
+    },
+    {
+      "id": "npm:@types/ms:license",
+      "component": "@types/ms",
+      "version": "2.1.0",
+      "source": "node_modules/@types/ms/LICENSE",
+      "path": "third_party/licenses/npm/_types_ms-2.1.0/LICENSE",
       "sha256": "c2cfccb812fe482101a8f04597dfc5a9991a6b2748266c47ac91b6a5aae15383"
     },
     {
@@ -1556,6 +2864,78 @@
       "sha256": "c2cfccb812fe482101a8f04597dfc5a9991a6b2748266c47ac91b6a5aae15383"
     },
     {
+      "id": "npm:@types/unist:license",
+      "component": "@types/unist",
+      "version": "3.0.3",
+      "source": "node_modules/@types/unist/LICENSE",
+      "path": "third_party/licenses/npm/_types_unist-3.0.3/LICENSE",
+      "sha256": "c2cfccb812fe482101a8f04597dfc5a9991a6b2748266c47ac91b6a5aae15383"
+    },
+    {
+      "id": "npm:@ungap/structured-clone:license",
+      "component": "@ungap/structured-clone",
+      "version": "1.4.0",
+      "source": "node_modules/@ungap/structured-clone/LICENSE",
+      "path": "third_party/licenses/npm/_ungap_structured-clone-1.4.0/LICENSE",
+      "sha256": "dc6d4961d8b6ee747231582ae9c53ce1d66bf76bc9f5a28f554c0e97210953bf"
+    },
+    {
+      "id": "npm:bail:license",
+      "component": "bail",
+      "version": "2.0.2",
+      "source": "node_modules/bail/license",
+      "path": "third_party/licenses/npm/bail-2.0.2/license",
+      "sha256": "63cb98b3f6abfb3c3592c16f88253c1bdc834087bf52671e8ce5609e4eb693cf"
+    },
+    {
+      "id": "npm:ccount:license",
+      "component": "ccount",
+      "version": "2.0.1",
+      "source": "node_modules/ccount/license",
+      "path": "third_party/licenses/npm/ccount-2.0.1/license",
+      "sha256": "63cb98b3f6abfb3c3592c16f88253c1bdc834087bf52671e8ce5609e4eb693cf"
+    },
+    {
+      "id": "npm:character-entities:license",
+      "component": "character-entities",
+      "version": "2.0.2",
+      "source": "node_modules/character-entities/license",
+      "path": "third_party/licenses/npm/character-entities-2.0.2/license",
+      "sha256": "63cb98b3f6abfb3c3592c16f88253c1bdc834087bf52671e8ce5609e4eb693cf"
+    },
+    {
+      "id": "npm:character-entities-html4:license",
+      "component": "character-entities-html4",
+      "version": "2.1.0",
+      "source": "node_modules/character-entities-html4/license",
+      "path": "third_party/licenses/npm/character-entities-html4-2.1.0/license",
+      "sha256": "63cb98b3f6abfb3c3592c16f88253c1bdc834087bf52671e8ce5609e4eb693cf"
+    },
+    {
+      "id": "npm:character-entities-legacy:license",
+      "component": "character-entities-legacy",
+      "version": "3.0.0",
+      "source": "node_modules/character-entities-legacy/license",
+      "path": "third_party/licenses/npm/character-entities-legacy-3.0.0/license",
+      "sha256": "63cb98b3f6abfb3c3592c16f88253c1bdc834087bf52671e8ce5609e4eb693cf"
+    },
+    {
+      "id": "npm:character-reference-invalid:license",
+      "component": "character-reference-invalid",
+      "version": "2.0.1",
+      "source": "node_modules/character-reference-invalid/license",
+      "path": "third_party/licenses/npm/character-reference-invalid-2.0.1/license",
+      "sha256": "63cb98b3f6abfb3c3592c16f88253c1bdc834087bf52671e8ce5609e4eb693cf"
+    },
+    {
+      "id": "npm:comma-separated-tokens:license",
+      "component": "comma-separated-tokens",
+      "version": "2.0.3",
+      "source": "node_modules/comma-separated-tokens/license",
+      "path": "third_party/licenses/npm/comma-separated-tokens-2.0.3/license",
+      "sha256": "ca4662cb5d1b738fbe5350c0d5485ba11773b4b7208974082ae6e129a52d631d"
+    },
+    {
       "id": "npm:csstype:license",
       "component": "csstype",
       "version": "3.2.4",
@@ -1564,12 +2944,44 @@
       "sha256": "11d55bd4541c75ee7879547ac49089c489163dae49551389713c3d026cab383e"
     },
     {
+      "id": "npm:debug:license",
+      "component": "debug",
+      "version": "4.4.3",
+      "source": "node_modules/debug/LICENSE",
+      "path": "third_party/licenses/npm/debug-4.4.3/LICENSE",
+      "sha256": "3a61c6c96caf5c1d9b623fb9b04c822b783dfcb78aa7e49c76a3f643e6ed7f95"
+    },
+    {
+      "id": "npm:decode-named-character-reference:license",
+      "component": "decode-named-character-reference",
+      "version": "1.3.0",
+      "source": "node_modules/decode-named-character-reference/license",
+      "path": "third_party/licenses/npm/decode-named-character-reference-1.3.0/license",
+      "sha256": "dd1081884a92952802f4803110a6bb543acea9a814c786d58605b4c1219b5ebb"
+    },
+    {
+      "id": "npm:dequal:license",
+      "component": "dequal",
+      "version": "2.0.3",
+      "source": "node_modules/dequal/license",
+      "path": "third_party/licenses/npm/dequal-2.0.3/license",
+      "sha256": "306fa513e39b23a6e8747520de761809d206b99800ef41907b530226574c59ae"
+    },
+    {
       "id": "npm:detect-libc:license",
       "component": "detect-libc",
       "version": "2.1.2",
       "source": "node_modules/detect-libc/LICENSE",
       "path": "third_party/licenses/npm/detect-libc-2.1.2/LICENSE",
       "sha256": "b40930bbcf80744c86c46a12bc9da056641d722716c378f5659b9e555ef833e1"
+    },
+    {
+      "id": "npm:devlop:license",
+      "component": "devlop",
+      "version": "1.1.0",
+      "source": "node_modules/devlop/license",
+      "path": "third_party/licenses/npm/devlop-1.1.0/license",
+      "sha256": "6f296a5eccc1dc96714bb94ebaa9cac25b0a1467d74cc5263ac4d0646ab01f62"
     },
     {
       "id": "npm:enhanced-resolve:license",
@@ -1588,6 +3000,30 @@
       "sha256": "b40ec5baec7bb34fa5b1c09521fa3cd52d5fad7adafed74932a2010d3612a681"
     },
     {
+      "id": "npm:escape-string-regexp:license",
+      "component": "escape-string-regexp",
+      "version": "5.0.0",
+      "source": "node_modules/escape-string-regexp/license",
+      "path": "third_party/licenses/npm/escape-string-regexp-5.0.0/license",
+      "sha256": "5c932d88256b4ab958f64a856fa48e8bd1f55bc1d96b8149c65689e0c61789d3"
+    },
+    {
+      "id": "npm:estree-util-is-identifier-name:license",
+      "component": "estree-util-is-identifier-name",
+      "version": "3.0.0",
+      "source": "node_modules/estree-util-is-identifier-name/license",
+      "path": "third_party/licenses/npm/estree-util-is-identifier-name-3.0.0/license",
+      "sha256": "536804b3adbff17dbbb9ed0d2bf9655b78f07640278581e37e3d7475282d5e61"
+    },
+    {
+      "id": "npm:extend:license",
+      "component": "extend",
+      "version": "3.0.2",
+      "source": "node_modules/extend/LICENSE",
+      "path": "third_party/licenses/npm/extend-3.0.2/LICENSE",
+      "sha256": "97af7428f93afbab9bf79cd09254da1357161794f4255eb1b4599f04dd2d2e7c"
+    },
+    {
       "id": "npm:fdir:license",
       "component": "fdir",
       "version": "6.5.0",
@@ -1602,6 +3038,78 @@
       "source": "node_modules/graceful-fs/LICENSE.md",
       "path": "third_party/licenses/npm/graceful-fs-4.2.12/LICENSE.md",
       "sha256": "8a1af140fdfbf5afd3df27f7e662f989c5b963a300020dfafce42033cae9e004"
+    },
+    {
+      "id": "npm:hast-util-to-jsx-runtime:license",
+      "component": "hast-util-to-jsx-runtime",
+      "version": "2.3.7",
+      "source": "node_modules/hast-util-to-jsx-runtime/license",
+      "path": "third_party/licenses/npm/hast-util-to-jsx-runtime-2.3.7/license",
+      "sha256": "dd1081884a92952802f4803110a6bb543acea9a814c786d58605b4c1219b5ebb"
+    },
+    {
+      "id": "npm:hast-util-whitespace:license",
+      "component": "hast-util-whitespace",
+      "version": "3.0.0",
+      "source": "node_modules/hast-util-whitespace/license",
+      "path": "third_party/licenses/npm/hast-util-whitespace-3.0.0/license",
+      "sha256": "ca4662cb5d1b738fbe5350c0d5485ba11773b4b7208974082ae6e129a52d631d"
+    },
+    {
+      "id": "npm:html-url-attributes:license",
+      "component": "html-url-attributes",
+      "version": "3.0.1",
+      "source": "node_modules/html-url-attributes/license",
+      "path": "third_party/licenses/npm/html-url-attributes-3.0.1/license",
+      "sha256": "e18cf5173e928f808f0cd208097fee8fbec9d28fc0255213938e4c559e29ff58"
+    },
+    {
+      "id": "npm:inline-style-parser:license",
+      "component": "inline-style-parser",
+      "version": "0.2.9",
+      "source": "node_modules/inline-style-parser/LICENSE",
+      "path": "third_party/licenses/npm/inline-style-parser-0.2.9/LICENSE",
+      "sha256": "395c95f20598da653ff1eb1cb9d74947c7fac689697147f1d192fd0242a0e635"
+    },
+    {
+      "id": "npm:is-alphabetical:license",
+      "component": "is-alphabetical",
+      "version": "2.0.1",
+      "source": "node_modules/is-alphabetical/license",
+      "path": "third_party/licenses/npm/is-alphabetical-2.0.1/license",
+      "sha256": "ca4662cb5d1b738fbe5350c0d5485ba11773b4b7208974082ae6e129a52d631d"
+    },
+    {
+      "id": "npm:is-alphanumerical:license",
+      "component": "is-alphanumerical",
+      "version": "2.0.1",
+      "source": "node_modules/is-alphanumerical/license",
+      "path": "third_party/licenses/npm/is-alphanumerical-2.0.1/license",
+      "sha256": "ca4662cb5d1b738fbe5350c0d5485ba11773b4b7208974082ae6e129a52d631d"
+    },
+    {
+      "id": "npm:is-decimal:license",
+      "component": "is-decimal",
+      "version": "2.0.1",
+      "source": "node_modules/is-decimal/license",
+      "path": "third_party/licenses/npm/is-decimal-2.0.1/license",
+      "sha256": "ca4662cb5d1b738fbe5350c0d5485ba11773b4b7208974082ae6e129a52d631d"
+    },
+    {
+      "id": "npm:is-hexadecimal:license",
+      "component": "is-hexadecimal",
+      "version": "2.0.1",
+      "source": "node_modules/is-hexadecimal/license",
+      "path": "third_party/licenses/npm/is-hexadecimal-2.0.1/license",
+      "sha256": "ca4662cb5d1b738fbe5350c0d5485ba11773b4b7208974082ae6e129a52d631d"
+    },
+    {
+      "id": "npm:is-plain-obj:license",
+      "component": "is-plain-obj",
+      "version": "4.1.0",
+      "source": "node_modules/is-plain-obj/license",
+      "path": "third_party/licenses/npm/is-plain-obj-4.1.0/license",
+      "sha256": "5c932d88256b4ab958f64a856fa48e8bd1f55bc1d96b8149c65689e0c61789d3"
     },
     {
       "id": "npm:jiti:license",
@@ -1628,6 +3136,14 @@
       "sha256": "5eba353fe5076ac3432177f8ab1cf75e3afcd0584251e37c3bfead5f447d040e"
     },
     {
+      "id": "npm:longest-streak:license",
+      "component": "longest-streak",
+      "version": "3.1.0",
+      "source": "node_modules/longest-streak/license",
+      "path": "third_party/licenses/npm/longest-streak-3.1.0/license",
+      "sha256": "9f084fac69d8cf1e6ce983ba5a3499c7695ed74a26ec625c38f0fd19fddd5e10"
+    },
+    {
       "id": "npm:lucide-react:license",
       "component": "lucide-react",
       "version": "0.468.0",
@@ -1644,12 +3160,396 @@
       "sha256": "1cbe51b907662f6cb1492b16c359384a595180bf0e4d101603ed525e75c4e484"
     },
     {
+      "id": "npm:markdown-table:license",
+      "component": "markdown-table",
+      "version": "3.1.0",
+      "source": "node_modules/markdown-table/license",
+      "path": "third_party/licenses/npm/markdown-table-3.1.0/license",
+      "sha256": "dd1081884a92952802f4803110a6bb543acea9a814c786d58605b4c1219b5ebb"
+    },
+    {
+      "id": "npm:mdast-util-find-and-replace:license",
+      "component": "mdast-util-find-and-replace",
+      "version": "3.0.5",
+      "source": "node_modules/mdast-util-find-and-replace/license",
+      "path": "third_party/licenses/npm/mdast-util-find-and-replace-3.0.5/license",
+      "sha256": "dd1081884a92952802f4803110a6bb543acea9a814c786d58605b4c1219b5ebb"
+    },
+    {
+      "id": "npm:mdast-util-from-markdown:license",
+      "component": "mdast-util-from-markdown",
+      "version": "2.1.0",
+      "source": "node_modules/mdast-util-from-markdown/license",
+      "path": "third_party/licenses/npm/mdast-util-from-markdown-2.1.0/license",
+      "sha256": "dd1081884a92952802f4803110a6bb543acea9a814c786d58605b4c1219b5ebb"
+    },
+    {
+      "id": "npm:mdast-util-gfm:license",
+      "component": "mdast-util-gfm",
+      "version": "3.1.0",
+      "source": "node_modules/mdast-util-gfm/license",
+      "path": "third_party/licenses/npm/mdast-util-gfm-3.1.0/license",
+      "sha256": "dd1081884a92952802f4803110a6bb543acea9a814c786d58605b4c1219b5ebb"
+    },
+    {
+      "id": "npm:mdast-util-gfm-autolink-literal:license",
+      "component": "mdast-util-gfm-autolink-literal",
+      "version": "2.1.2",
+      "source": "node_modules/mdast-util-gfm-autolink-literal/license",
+      "path": "third_party/licenses/npm/mdast-util-gfm-autolink-literal-2.1.2/license",
+      "sha256": "dd1081884a92952802f4803110a6bb543acea9a814c786d58605b4c1219b5ebb"
+    },
+    {
+      "id": "npm:mdast-util-gfm-footnote:license",
+      "component": "mdast-util-gfm-footnote",
+      "version": "2.1.0",
+      "source": "node_modules/mdast-util-gfm-footnote/license",
+      "path": "third_party/licenses/npm/mdast-util-gfm-footnote-2.1.0/license",
+      "sha256": "dd1081884a92952802f4803110a6bb543acea9a814c786d58605b4c1219b5ebb"
+    },
+    {
+      "id": "npm:mdast-util-gfm-strikethrough:license",
+      "component": "mdast-util-gfm-strikethrough",
+      "version": "2.0.1",
+      "source": "node_modules/mdast-util-gfm-strikethrough/license",
+      "path": "third_party/licenses/npm/mdast-util-gfm-strikethrough-2.0.1/license",
+      "sha256": "dd1081884a92952802f4803110a6bb543acea9a814c786d58605b4c1219b5ebb"
+    },
+    {
+      "id": "npm:mdast-util-gfm-table:license",
+      "component": "mdast-util-gfm-table",
+      "version": "2.0.1",
+      "source": "node_modules/mdast-util-gfm-table/license",
+      "path": "third_party/licenses/npm/mdast-util-gfm-table-2.0.1/license",
+      "sha256": "dd1081884a92952802f4803110a6bb543acea9a814c786d58605b4c1219b5ebb"
+    },
+    {
+      "id": "npm:mdast-util-gfm-task-list-item:license",
+      "component": "mdast-util-gfm-task-list-item",
+      "version": "2.0.1",
+      "source": "node_modules/mdast-util-gfm-task-list-item/license",
+      "path": "third_party/licenses/npm/mdast-util-gfm-task-list-item-2.0.1/license",
+      "sha256": "dd1081884a92952802f4803110a6bb543acea9a814c786d58605b4c1219b5ebb"
+    },
+    {
+      "id": "npm:mdast-util-mdx-expression:license",
+      "component": "mdast-util-mdx-expression",
+      "version": "2.0.1",
+      "source": "node_modules/mdast-util-mdx-expression/license",
+      "path": "third_party/licenses/npm/mdast-util-mdx-expression-2.0.1/license",
+      "sha256": "536804b3adbff17dbbb9ed0d2bf9655b78f07640278581e37e3d7475282d5e61"
+    },
+    {
+      "id": "npm:mdast-util-mdx-jsx:license",
+      "component": "mdast-util-mdx-jsx",
+      "version": "3.2.2",
+      "source": "node_modules/mdast-util-mdx-jsx/license",
+      "path": "third_party/licenses/npm/mdast-util-mdx-jsx-3.2.2/license",
+      "sha256": "dd1081884a92952802f4803110a6bb543acea9a814c786d58605b4c1219b5ebb"
+    },
+    {
+      "id": "npm:mdast-util-mdxjs-esm:license",
+      "component": "mdast-util-mdxjs-esm",
+      "version": "2.0.1",
+      "source": "node_modules/mdast-util-mdxjs-esm/license",
+      "path": "third_party/licenses/npm/mdast-util-mdxjs-esm-2.0.1/license",
+      "sha256": "536804b3adbff17dbbb9ed0d2bf9655b78f07640278581e37e3d7475282d5e61"
+    },
+    {
+      "id": "npm:mdast-util-phrasing:license",
+      "component": "mdast-util-phrasing",
+      "version": "4.1.0",
+      "source": "node_modules/mdast-util-phrasing/license",
+      "path": "third_party/licenses/npm/mdast-util-phrasing-4.1.0/license",
+      "sha256": "b6d1a4e1831b177acc96f22a817d4f0f4c18419355badc3125754445fc69e3a7"
+    },
+    {
+      "id": "npm:mdast-util-to-hast:license",
+      "component": "mdast-util-to-hast",
+      "version": "13.2.2",
+      "source": "node_modules/mdast-util-to-hast/license",
+      "path": "third_party/licenses/npm/mdast-util-to-hast-13.2.2/license",
+      "sha256": "dd1081884a92952802f4803110a6bb543acea9a814c786d58605b4c1219b5ebb"
+    },
+    {
+      "id": "npm:mdast-util-to-markdown:license",
+      "component": "mdast-util-to-markdown",
+      "version": "2.2.6",
+      "source": "node_modules/mdast-util-to-markdown/license",
+      "path": "third_party/licenses/npm/mdast-util-to-markdown-2.2.6/license",
+      "sha256": "dd1081884a92952802f4803110a6bb543acea9a814c786d58605b4c1219b5ebb"
+    },
+    {
+      "id": "npm:mdast-util-to-string:license",
+      "component": "mdast-util-to-string",
+      "version": "4.0.0",
+      "source": "node_modules/mdast-util-to-string/license",
+      "path": "third_party/licenses/npm/mdast-util-to-string-4.0.0/license",
+      "sha256": "63cb98b3f6abfb3c3592c16f88253c1bdc834087bf52671e8ce5609e4eb693cf"
+    },
+    {
+      "id": "npm:micromark:license",
+      "component": "micromark",
+      "version": "4.0.3",
+      "source": "node_modules/micromark/license",
+      "path": "third_party/licenses/npm/micromark-4.0.3/license",
+      "sha256": "dd1081884a92952802f4803110a6bb543acea9a814c786d58605b4c1219b5ebb"
+    },
+    {
+      "id": "npm:micromark-core-commonmark:license",
+      "component": "micromark-core-commonmark",
+      "version": "2.0.4",
+      "source": "node_modules/micromark-core-commonmark/license",
+      "path": "third_party/licenses/npm/micromark-core-commonmark-2.0.4/license",
+      "sha256": "dd1081884a92952802f4803110a6bb543acea9a814c786d58605b4c1219b5ebb"
+    },
+    {
+      "id": "npm:micromark-extension-gfm:license",
+      "component": "micromark-extension-gfm",
+      "version": "3.0.0",
+      "source": "node_modules/micromark-extension-gfm/license",
+      "path": "third_party/licenses/npm/micromark-extension-gfm-3.0.0/license",
+      "sha256": "536804b3adbff17dbbb9ed0d2bf9655b78f07640278581e37e3d7475282d5e61"
+    },
+    {
+      "id": "npm:micromark-extension-gfm-autolink-literal:license",
+      "component": "micromark-extension-gfm-autolink-literal",
+      "version": "2.1.0",
+      "source": "node_modules/micromark-extension-gfm-autolink-literal/license",
+      "path": "third_party/licenses/npm/micromark-extension-gfm-autolink-literal-2.1.0/license",
+      "sha256": "536804b3adbff17dbbb9ed0d2bf9655b78f07640278581e37e3d7475282d5e61"
+    },
+    {
+      "id": "npm:micromark-extension-gfm-footnote:license",
+      "component": "micromark-extension-gfm-footnote",
+      "version": "2.1.0",
+      "source": "node_modules/micromark-extension-gfm-footnote/license",
+      "path": "third_party/licenses/npm/micromark-extension-gfm-footnote-2.1.0/license",
+      "sha256": "807a88522a850092aece49486207c17c313c4d5708ac276524840fe1caa0b0fa"
+    },
+    {
+      "id": "npm:micromark-extension-gfm-strikethrough:license",
+      "component": "micromark-extension-gfm-strikethrough",
+      "version": "2.1.0",
+      "source": "node_modules/micromark-extension-gfm-strikethrough/license",
+      "path": "third_party/licenses/npm/micromark-extension-gfm-strikethrough-2.1.0/license",
+      "sha256": "536804b3adbff17dbbb9ed0d2bf9655b78f07640278581e37e3d7475282d5e61"
+    },
+    {
+      "id": "npm:micromark-extension-gfm-table:license",
+      "component": "micromark-extension-gfm-table",
+      "version": "2.1.2",
+      "source": "node_modules/micromark-extension-gfm-table/license",
+      "path": "third_party/licenses/npm/micromark-extension-gfm-table-2.1.2/license",
+      "sha256": "dd1081884a92952802f4803110a6bb543acea9a814c786d58605b4c1219b5ebb"
+    },
+    {
+      "id": "npm:micromark-extension-gfm-tagfilter:license",
+      "component": "micromark-extension-gfm-tagfilter",
+      "version": "2.0.0",
+      "source": "node_modules/micromark-extension-gfm-tagfilter/license",
+      "path": "third_party/licenses/npm/micromark-extension-gfm-tagfilter-2.0.0/license",
+      "sha256": "536804b3adbff17dbbb9ed0d2bf9655b78f07640278581e37e3d7475282d5e61"
+    },
+    {
+      "id": "npm:micromark-extension-gfm-task-list-item:license",
+      "component": "micromark-extension-gfm-task-list-item",
+      "version": "2.1.0",
+      "source": "node_modules/micromark-extension-gfm-task-list-item/license",
+      "path": "third_party/licenses/npm/micromark-extension-gfm-task-list-item-2.1.0/license",
+      "sha256": "536804b3adbff17dbbb9ed0d2bf9655b78f07640278581e37e3d7475282d5e61"
+    },
+    {
+      "id": "npm:micromark-factory-destination:license",
+      "component": "micromark-factory-destination",
+      "version": "2.0.1",
+      "source": "node_modules/micromark-factory-destination/license",
+      "path": "third_party/licenses/npm/micromark-factory-destination-2.0.1/license",
+      "sha256": "dd1081884a92952802f4803110a6bb543acea9a814c786d58605b4c1219b5ebb"
+    },
+    {
+      "id": "npm:micromark-factory-label:license",
+      "component": "micromark-factory-label",
+      "version": "2.0.1",
+      "source": "node_modules/micromark-factory-label/license",
+      "path": "third_party/licenses/npm/micromark-factory-label-2.0.1/license",
+      "sha256": "dd1081884a92952802f4803110a6bb543acea9a814c786d58605b4c1219b5ebb"
+    },
+    {
+      "id": "npm:micromark-factory-space:license",
+      "component": "micromark-factory-space",
+      "version": "2.1.0",
+      "source": "node_modules/micromark-factory-space/license",
+      "path": "third_party/licenses/npm/micromark-factory-space-2.1.0/license",
+      "sha256": "dd1081884a92952802f4803110a6bb543acea9a814c786d58605b4c1219b5ebb"
+    },
+    {
+      "id": "npm:micromark-factory-title:license",
+      "component": "micromark-factory-title",
+      "version": "2.0.1",
+      "source": "node_modules/micromark-factory-title/license",
+      "path": "third_party/licenses/npm/micromark-factory-title-2.0.1/license",
+      "sha256": "dd1081884a92952802f4803110a6bb543acea9a814c786d58605b4c1219b5ebb"
+    },
+    {
+      "id": "npm:micromark-factory-whitespace:license",
+      "component": "micromark-factory-whitespace",
+      "version": "2.0.1",
+      "source": "node_modules/micromark-factory-whitespace/license",
+      "path": "third_party/licenses/npm/micromark-factory-whitespace-2.0.1/license",
+      "sha256": "dd1081884a92952802f4803110a6bb543acea9a814c786d58605b4c1219b5ebb"
+    },
+    {
+      "id": "npm:micromark-util-character:license",
+      "component": "micromark-util-character",
+      "version": "2.1.1",
+      "source": "node_modules/micromark-util-character/license",
+      "path": "third_party/licenses/npm/micromark-util-character-2.1.1/license",
+      "sha256": "dd1081884a92952802f4803110a6bb543acea9a814c786d58605b4c1219b5ebb"
+    },
+    {
+      "id": "npm:micromark-util-chunked:license",
+      "component": "micromark-util-chunked",
+      "version": "2.0.1",
+      "source": "node_modules/micromark-util-chunked/license",
+      "path": "third_party/licenses/npm/micromark-util-chunked-2.0.1/license",
+      "sha256": "dd1081884a92952802f4803110a6bb543acea9a814c786d58605b4c1219b5ebb"
+    },
+    {
+      "id": "npm:micromark-util-classify-character:license",
+      "component": "micromark-util-classify-character",
+      "version": "2.0.1",
+      "source": "node_modules/micromark-util-classify-character/license",
+      "path": "third_party/licenses/npm/micromark-util-classify-character-2.0.1/license",
+      "sha256": "dd1081884a92952802f4803110a6bb543acea9a814c786d58605b4c1219b5ebb"
+    },
+    {
+      "id": "npm:micromark-util-combine-extensions:license",
+      "component": "micromark-util-combine-extensions",
+      "version": "2.0.1",
+      "source": "node_modules/micromark-util-combine-extensions/license",
+      "path": "third_party/licenses/npm/micromark-util-combine-extensions-2.0.1/license",
+      "sha256": "dd1081884a92952802f4803110a6bb543acea9a814c786d58605b4c1219b5ebb"
+    },
+    {
+      "id": "npm:micromark-util-decode-numeric-character-reference:license",
+      "component": "micromark-util-decode-numeric-character-reference",
+      "version": "2.0.2",
+      "source": "node_modules/micromark-util-decode-numeric-character-reference/license",
+      "path": "third_party/licenses/npm/micromark-util-decode-numeric-character-reference-2.0.2/license",
+      "sha256": "dd1081884a92952802f4803110a6bb543acea9a814c786d58605b4c1219b5ebb"
+    },
+    {
+      "id": "npm:micromark-util-decode-string:license",
+      "component": "micromark-util-decode-string",
+      "version": "2.0.1",
+      "source": "node_modules/micromark-util-decode-string/license",
+      "path": "third_party/licenses/npm/micromark-util-decode-string-2.0.1/license",
+      "sha256": "dd1081884a92952802f4803110a6bb543acea9a814c786d58605b4c1219b5ebb"
+    },
+    {
+      "id": "npm:micromark-util-edit-map:license",
+      "component": "micromark-util-edit-map",
+      "version": "1.0.0",
+      "source": "node_modules/micromark-util-edit-map/license",
+      "path": "third_party/licenses/npm/micromark-util-edit-map-1.0.0/license",
+      "sha256": "dd1081884a92952802f4803110a6bb543acea9a814c786d58605b4c1219b5ebb"
+    },
+    {
+      "id": "npm:micromark-util-encode:license",
+      "component": "micromark-util-encode",
+      "version": "2.0.1",
+      "source": "node_modules/micromark-util-encode/license",
+      "path": "third_party/licenses/npm/micromark-util-encode-2.0.1/license",
+      "sha256": "dd1081884a92952802f4803110a6bb543acea9a814c786d58605b4c1219b5ebb"
+    },
+    {
+      "id": "npm:micromark-util-html-tag-name:license",
+      "component": "micromark-util-html-tag-name",
+      "version": "2.0.1",
+      "source": "node_modules/micromark-util-html-tag-name/license",
+      "path": "third_party/licenses/npm/micromark-util-html-tag-name-2.0.1/license",
+      "sha256": "dd1081884a92952802f4803110a6bb543acea9a814c786d58605b4c1219b5ebb"
+    },
+    {
+      "id": "npm:micromark-util-normalize-identifier:license",
+      "component": "micromark-util-normalize-identifier",
+      "version": "2.0.1",
+      "source": "node_modules/micromark-util-normalize-identifier/license",
+      "path": "third_party/licenses/npm/micromark-util-normalize-identifier-2.0.1/license",
+      "sha256": "dd1081884a92952802f4803110a6bb543acea9a814c786d58605b4c1219b5ebb"
+    },
+    {
+      "id": "npm:micromark-util-resolve-all:license",
+      "component": "micromark-util-resolve-all",
+      "version": "2.0.1",
+      "source": "node_modules/micromark-util-resolve-all/license",
+      "path": "third_party/licenses/npm/micromark-util-resolve-all-2.0.1/license",
+      "sha256": "dd1081884a92952802f4803110a6bb543acea9a814c786d58605b4c1219b5ebb"
+    },
+    {
+      "id": "npm:micromark-util-sanitize-uri:license",
+      "component": "micromark-util-sanitize-uri",
+      "version": "2.0.1",
+      "source": "node_modules/micromark-util-sanitize-uri/license",
+      "path": "third_party/licenses/npm/micromark-util-sanitize-uri-2.0.1/license",
+      "sha256": "dd1081884a92952802f4803110a6bb543acea9a814c786d58605b4c1219b5ebb"
+    },
+    {
+      "id": "npm:micromark-util-subtokenize:license",
+      "component": "micromark-util-subtokenize",
+      "version": "2.1.0",
+      "source": "node_modules/micromark-util-subtokenize/license",
+      "path": "third_party/licenses/npm/micromark-util-subtokenize-2.1.0/license",
+      "sha256": "dd1081884a92952802f4803110a6bb543acea9a814c786d58605b4c1219b5ebb"
+    },
+    {
+      "id": "npm:micromark-util-symbol:license",
+      "component": "micromark-util-symbol",
+      "version": "2.0.1",
+      "source": "node_modules/micromark-util-symbol/license",
+      "path": "third_party/licenses/npm/micromark-util-symbol-2.0.1/license",
+      "sha256": "dd1081884a92952802f4803110a6bb543acea9a814c786d58605b4c1219b5ebb"
+    },
+    {
+      "id": "npm:micromark-util-types:license",
+      "component": "micromark-util-types",
+      "version": "2.0.3",
+      "source": "node_modules/micromark-util-types/license",
+      "path": "third_party/licenses/npm/micromark-util-types-2.0.3/license",
+      "sha256": "dd1081884a92952802f4803110a6bb543acea9a814c786d58605b4c1219b5ebb"
+    },
+    {
+      "id": "npm:ms:license.md",
+      "component": "ms",
+      "version": "2.1.3",
+      "source": "node_modules/ms/license.md",
+      "path": "third_party/licenses/npm/ms-2.1.3/license.md",
+      "sha256": "1662fae9b5314d11cf51284e2dcd1f006a354f7343f08712a730fcff9a359801"
+    },
+    {
       "id": "npm:nanoid:license",
       "component": "nanoid",
       "version": "3.3.20",
       "source": "node_modules/nanoid/LICENSE",
       "path": "third_party/licenses/npm/nanoid-3.3.20/LICENSE",
       "sha256": "da4db1480d9beea3483a2eda5c53b22238d0827d57da162b48f122e04d2d9987"
+    },
+    {
+      "id": "npm:parse-entities:license",
+      "component": "parse-entities",
+      "version": "4.0.2",
+      "source": "node_modules/parse-entities/license",
+      "path": "third_party/licenses/npm/parse-entities-4.0.2/license",
+      "sha256": "5d0698266086f217bb11ea0499d33453e401fe479fb9126ad04e625e63d3557b"
+    },
+    {
+      "id": "npm:@types/unist:license",
+      "component": "@types/unist",
+      "version": "2.0.11",
+      "source": "node_modules/parse-entities/node_modules/@types/unist/LICENSE",
+      "path": "third_party/licenses/npm/_types_unist-2.0.11/LICENSE",
+      "sha256": "c2cfccb812fe482101a8f04597dfc5a9991a6b2748266c47ac91b6a5aae15383"
     },
     {
       "id": "npm:picocolors:license",
@@ -1724,6 +3624,14 @@
       "sha256": "5be1f3465bba68a626777f984878814aaf35e7ef8e9fd314d469bcf887050fb8"
     },
     {
+      "id": "npm:property-information:license",
+      "component": "property-information",
+      "version": "7.2.0",
+      "source": "node_modules/property-information/license",
+      "path": "third_party/licenses/npm/property-information-7.2.0/license",
+      "sha256": "5d0698266086f217bb11ea0499d33453e401fe479fb9126ad04e625e63d3557b"
+    },
+    {
       "id": "npm:react:license",
       "component": "react",
       "version": "19.3.1",
@@ -1738,6 +3646,46 @@
       "source": "node_modules/react-dom/LICENSE",
       "path": "third_party/licenses/npm/react-dom-19.3.1/LICENSE",
       "sha256": "da6d3703ed11cbe42bd212c725957c98da23cbff1998c05fa4b3d976d1a58e93"
+    },
+    {
+      "id": "npm:react-markdown:license",
+      "component": "react-markdown",
+      "version": "10.1.0",
+      "source": "node_modules/react-markdown/license",
+      "path": "third_party/licenses/npm/react-markdown-10.1.0/license",
+      "sha256": "f6196c64e144f9a6fa9154c3a80bc8b89615a9567934b83a8951879f06ba2aef"
+    },
+    {
+      "id": "npm:remark-gfm:license",
+      "component": "remark-gfm",
+      "version": "4.0.1",
+      "source": "node_modules/remark-gfm/license",
+      "path": "third_party/licenses/npm/remark-gfm-4.0.1/license",
+      "sha256": "dd1081884a92952802f4803110a6bb543acea9a814c786d58605b4c1219b5ebb"
+    },
+    {
+      "id": "npm:remark-parse:license",
+      "component": "remark-parse",
+      "version": "11.0.0",
+      "source": "node_modules/remark-parse/license",
+      "path": "third_party/licenses/npm/remark-parse-11.0.0/license",
+      "sha256": "413654b0a78b98661dce96d2aff2e4d075603d220b8483e28b1aa010ccc138b4"
+    },
+    {
+      "id": "npm:remark-rehype:license",
+      "component": "remark-rehype",
+      "version": "11.1.2",
+      "source": "node_modules/remark-rehype/license",
+      "path": "third_party/licenses/npm/remark-rehype-11.1.2/license",
+      "sha256": "dd1081884a92952802f4803110a6bb543acea9a814c786d58605b4c1219b5ebb"
+    },
+    {
+      "id": "npm:remark-stringify:license",
+      "component": "remark-stringify",
+      "version": "11.0.0",
+      "source": "node_modules/remark-stringify/license",
+      "path": "third_party/licenses/npm/remark-stringify-11.0.0/license",
+      "sha256": "413654b0a78b98661dce96d2aff2e4d075603d220b8483e28b1aa010ccc138b4"
     },
     {
       "id": "npm:rollup:license.md",
@@ -1764,6 +3712,14 @@
       "sha256": "6cb0631f71c7749763fd3dd1d5bee52dd1070ec17f2edc1710079ad070bd2fbd"
     },
     {
+      "id": "npm:space-separated-tokens:license",
+      "component": "space-separated-tokens",
+      "version": "2.0.2",
+      "source": "node_modules/space-separated-tokens/license",
+      "path": "third_party/licenses/npm/space-separated-tokens-2.0.2/license",
+      "sha256": "ca4662cb5d1b738fbe5350c0d5485ba11773b4b7208974082ae6e129a52d631d"
+    },
+    {
       "id": "npm:stream-chain:license",
       "component": "stream-chain",
       "version": "4.4.2",
@@ -1778,6 +3734,22 @@
       "source": "node_modules/stream-json/LICENSE",
       "path": "third_party/licenses/npm/stream-json-3.9.0/LICENSE",
       "sha256": "acef859fc5d582c0f16e511b92dfbe6eb6d6857e697802b69444efe5f93ef1ba"
+    },
+    {
+      "id": "npm:stringify-entities:license",
+      "component": "stringify-entities",
+      "version": "4.0.5",
+      "source": "node_modules/stringify-entities/license",
+      "path": "third_party/licenses/npm/stringify-entities-4.0.5/license",
+      "sha256": "5d0698266086f217bb11ea0499d33453e401fe479fb9126ad04e625e63d3557b"
+    },
+    {
+      "id": "npm:style-to-object:license",
+      "component": "style-to-object",
+      "version": "2.0.2",
+      "source": "node_modules/style-to-object/LICENSE",
+      "path": "third_party/licenses/npm/style-to-object-2.0.2/LICENSE",
+      "sha256": "896c9fd6b5fc48ac31800b9d29a6e3ffcb0c2d534ed077ebfa5c2fa388cc38b7"
     },
     {
       "id": "npm:tailwindcss:license",
@@ -1804,6 +3776,22 @@
       "sha256": "22c68811e174cbbfb3813d4135918df4f540959c14d872e601d9abe83d3cde8f"
     },
     {
+      "id": "npm:trim-lines:license",
+      "component": "trim-lines",
+      "version": "3.0.1",
+      "source": "node_modules/trim-lines/license",
+      "path": "third_party/licenses/npm/trim-lines-3.0.1/license",
+      "sha256": "9f084fac69d8cf1e6ce983ba5a3499c7695ed74a26ec625c38f0fd19fddd5e10"
+    },
+    {
+      "id": "npm:trough:license",
+      "component": "trough",
+      "version": "2.2.0",
+      "source": "node_modules/trough/license",
+      "path": "third_party/licenses/npm/trough-2.2.0/license",
+      "sha256": "6c03fd41cfd7c92d8aa8a2fa521b94b2683f059123281dcf921ddea9216b6254"
+    },
+    {
       "id": "npm:typescript:license.txt",
       "component": "typescript",
       "version": "5.9.3",
@@ -1820,12 +3808,84 @@
       "sha256": "1af3c68039c57e539422da82a4faada506ce6d0ea6f90e0b699d02dbcdb7a90c"
     },
     {
+      "id": "npm:unified:license",
+      "component": "unified",
+      "version": "11.0.5",
+      "source": "node_modules/unified/license",
+      "path": "third_party/licenses/npm/unified-11.0.5/license",
+      "sha256": "05811400116ed61f1a7693b78fe8ca6598c155a12f3978e609db4df648a4cb3d"
+    },
+    {
+      "id": "npm:unist-util-is:license",
+      "component": "unist-util-is",
+      "version": "6.0.1",
+      "source": "node_modules/unist-util-is/license",
+      "path": "third_party/licenses/npm/unist-util-is-6.0.1/license",
+      "sha256": "82974dbf2639d13edab95c32ed9cb6c0867ede272cd2e07ce47ce8548fe55c05"
+    },
+    {
+      "id": "npm:unist-util-position:license",
+      "component": "unist-util-position",
+      "version": "5.0.0",
+      "source": "node_modules/unist-util-position/license",
+      "path": "third_party/licenses/npm/unist-util-position-5.0.0/license",
+      "sha256": "63cb98b3f6abfb3c3592c16f88253c1bdc834087bf52671e8ce5609e4eb693cf"
+    },
+    {
+      "id": "npm:unist-util-stringify-position:license",
+      "component": "unist-util-stringify-position",
+      "version": "4.0.0",
+      "source": "node_modules/unist-util-stringify-position/license",
+      "path": "third_party/licenses/npm/unist-util-stringify-position-4.0.0/license",
+      "sha256": "ca4662cb5d1b738fbe5350c0d5485ba11773b4b7208974082ae6e129a52d631d"
+    },
+    {
+      "id": "npm:unist-util-visit:license",
+      "component": "unist-util-visit",
+      "version": "5.2.0",
+      "source": "node_modules/unist-util-visit/license",
+      "path": "third_party/licenses/npm/unist-util-visit-5.2.0/license",
+      "sha256": "dd1081884a92952802f4803110a6bb543acea9a814c786d58605b4c1219b5ebb"
+    },
+    {
+      "id": "npm:unist-util-visit-parents:license",
+      "component": "unist-util-visit-parents",
+      "version": "6.1.0",
+      "source": "node_modules/unist-util-visit-parents/license",
+      "path": "third_party/licenses/npm/unist-util-visit-parents-6.1.0/license",
+      "sha256": "dd1081884a92952802f4803110a6bb543acea9a814c786d58605b4c1219b5ebb"
+    },
+    {
+      "id": "npm:vfile:license",
+      "component": "vfile",
+      "version": "6.0.3",
+      "source": "node_modules/vfile/license",
+      "path": "third_party/licenses/npm/vfile-6.0.3/license",
+      "sha256": "05811400116ed61f1a7693b78fe8ca6598c155a12f3978e609db4df648a4cb3d"
+    },
+    {
+      "id": "npm:vfile-message:license",
+      "component": "vfile-message",
+      "version": "4.0.4",
+      "source": "node_modules/vfile-message/license",
+      "path": "third_party/licenses/npm/vfile-message-4.0.4/license",
+      "sha256": "dd1081884a92952802f4803110a6bb543acea9a814c786d58605b4c1219b5ebb"
+    },
+    {
       "id": "npm:vite:license.md",
       "component": "vite",
       "version": "7.3.8",
       "source": "node_modules/vite/LICENSE.md",
       "path": "third_party/licenses/npm/vite-7.3.8/LICENSE.md",
       "sha256": "a77a1c089806b39ad339535bdf3677f636c91d96693e8ad7b11fe733f650ea64"
+    },
+    {
+      "id": "npm:zwitch:license",
+      "component": "zwitch",
+      "version": "2.0.4",
+      "source": "node_modules/zwitch/license",
+      "path": "third_party/licenses/npm/zwitch-2.0.4/license",
+      "sha256": "ca4662cb5d1b738fbe5350c0d5485ba11773b4b7208974082ae6e129a52d631d"
     },
     {
       "id": "python:deepseek-harness-sdk:LICENSE",

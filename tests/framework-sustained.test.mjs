@@ -1,0 +1,43 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {mkdir,mkdtemp,rm,writeFile} from 'node:fs/promises';
+import {join,resolve,dirname} from 'node:path';
+import {runCoreValidation} from '../scripts/verify-core.mjs';
+import {Store} from '../server/store.mjs';
+import {CoreStore} from '../server/core/repository.mjs';
+import {Runtime} from '../server/core/runtime.mjs';
+import {attachArtifacts} from '../server/artifacts/verify.mjs';
+import {VerifierRegistry} from '../server/verifiers/registry.mjs';
+import {createBackup,restoreBackup} from '../server/operations/backup.mjs';
+import {conversationApp} from './helpers/conversation-app.mjs';
+const human={kind:'human',id:'sustained-fixture',scopeId:'sustained-fixture'};
+test('repeated_main_chat_routes_keep_work_identity_controls_and_failed_registration_truthful',async t=>{
+ let missing=true;const f=await conversationApp(t,{respond:async({value,invoke})=>{const intent=value.message.workIntent;if(intent?.kind==='work'){if(intent.action==='start'){if(value.message.text==='registration fault'&&missing){missing=false;return 'Finished without actual registration';}await invoke('hive.startExecution',{goal:value.message.text,attachmentIds:[],acceptance:{kind:'draft'}},'main-register');}else if(intent.action==='revise')await invoke('hive.revise',{goal:value.message.text},'main-revise');else await invoke('hive.control',{action:'resume'},'main-resume');return 'Operation registered';}if(value.message.text==='pause')await invoke('hive.control',{action:'pause'},'main-pause');return 'Ordinary chat';}});await f.runtime.executor.close();const id=(await f.create()).conversation.id;
+ const send=async input=>{await f.service.sendMessage(id,input);await f.service.whenIdle(id);return f.service.snapshot(id);};
+ for(let round=0;round<10;round++){
+  const before=f.service.snapshot(id).conversation.executionIds.length;
+  await send({clientId:'sustained-chat-'+round,text:'Discuss the approach'});assert.equal(f.service.snapshot(id).conversation.executionIds.length,before);
+  const start={clientId:'sustained-start-'+round,text:'Deliver round '+round,workIntent:{schemaVersion:1,kind:'work',action:'start'}};let s=await send(start),m=s.messages.find(m=>m.clientId===start.clientId),eid=m.routingReceipt.executionId;assert.equal(m.routingReceipt.state,'registered');assert.ok(eid);await send(start);assert.equal(f.service.snapshot(id).conversation.executionIds.length,before+1);
+  await send({clientId:'sustained-pause-'+round,text:'pause',executionId:eid});assert.equal(f.runtime.read(eid).execution.status,'paused');
+  await send({clientId:'sustained-revise-'+round,text:'Revised round '+round,workIntent:{schemaVersion:1,kind:'work',action:'revise',executionId:eid}});
+  s=await send({clientId:'sustained-resume-'+round,text:'Continue current work',workIntent:{schemaVersion:1,kind:'work',action:'resume',executionId:eid}});assert.equal(s.conversation.executionIds.length,before+1);assert.equal(s.messages.find(m=>m.clientId==='sustained-resume-'+round).routingReceipt.executionId,eid);
+ }
+ const fault={clientId:'sustained-failed-registration',text:'registration fault',workIntent:{schemaVersion:1,kind:'work',action:'start'}},before=f.service.snapshot(id).conversation.executionIds.length;let s=await send(fault);assert.equal(s.messages.find(m=>m.clientId===fault.clientId).error.code,'WORK_NOT_REGISTERED');assert.equal(s.conversation.executionIds.length,before);s=await send(fault);assert.equal(s.conversation.executionIds.length,before+1);assert.equal(s.messages.find(m=>m.clientId===fault.clientId).routingReceipt.state,'registered');assert.equal(s.messages.some(m=>['queued','running','unknown'].includes(m.status)),false);assert.equal(s.messages.some(m=>m.workDelivery),false);
+});
+
+test('repeated_hierarchy_delivery_and_unknown_effects_survive_complete_backup_restore',{timeout:90000},async()=>{
+ const base=resolve('data/qa/framework-sustained');await mkdir(base,{recursive:true});const root=await mkdtemp(join(base,'case-')),reports=[];let store,runtime;
+ try{
+  for(const [index,caseName] of ['code','scale'].entries()){
+   const r=await runCoreValidation({simulate:true,caseName,taskCount:64,dataDir:join(root,'validation-'+index),workers:2});assert.equal(r.passed,true,JSON.stringify(r.failures));assert.equal(r.usage.providerRequests,0);for(const key of ['independent_verification','unique_publication','resources_released','restart'])assert.equal(r.checks[key],true,key);const source=dirname(r.reportPath);
+   store=new Store(join(source,'hive.sqlite'));const repository=new CoreStore(store);runtime=new Runtime({repository});const prior=repository.list('execution').map(e=>runtime.read(e.id));
+   const verifiers=new VerifierRegistry().register({id:'sustained-check',version:'1',supports:()=>true,verify:async({readFile})=>({passed:(await readFile('independent.txt')).toString()==='verified despite another branch'})});attachArtifacts(runtime,{dataDir:source,verifiers});
+   let serial=0;const command=(kind,payload)=>runtime.command({commandId:'sustained-'+index+'-'+(++serial),actor:human,kind,payload}),cid=(await command('conversation.create',{title:'Unknown branch remains inspectable'})).result.conversationId,eid=(await command('execution.start',{conversationId:cid,goal:'Fault branch',inputs:[],acceptance:{verifierId:'human'}})).result.executionId,queen=runtime.read(eid).agents[0],fault=runtime.read(eid).tasks[0];
+   const peer=(await command('team.create',{executionId:eid,parentId:queen.teamId,name:'Independent branch',inputs:[]})).result,taskId=(await command('task.delegate',{executionId:eid,teamId:peer.teamId,title:'Independent deliverable',goal:'Publish checked text',dependencyIds:[],inputs:[],acceptance:{verifierId:'sustained-check'},capabilities:['file.read','file.write'],writeHints:[]})).result.taskId;runtime.leaseTask({executionId:eid,taskId:fault.id,agentId:queen.id});runtime.update(eid,{kind:'fixture.lost_effect_receipt'},s=>{Object.assign(s.tasks[0],{status:'unknown',pendingEffects:['lost-write-'+index],nativeStopConfirmed:true});});await assert.rejects(command('human.answer',{executionId:eid,taskId:fault.id,effects:[]}),{code:'EVIDENCE_REQUIRED'});const fence=runtime.leaseTask({executionId:eid,taskId,agentId:peer.leadId}),candidateRef=await runtime.stageCandidate({fence,baseVersions:{},files:[{path:'independent.txt',content:'verified despite another branch'}]}),verificationRef=await runtime.verifyCandidate({candidateRef,acceptance:{verifierId:'sustained-check'}});await runtime.submitCandidate({commandId:'sustained-publish-'+index,fence,candidateRef,verificationRef});runtime.update(eid,{kind:'fixture.no_native_process_was_started'},s=>{s.tasks.find(t=>t.id===taskId).nativeStopConfirmed=true;});const accepted=runtime.read(eid).artifacts[0];assert.equal(accepted.verified,true);assert.equal(runtime.read(eid).tasks.find(t=>t.id===fault.id).status,'unknown');
+   await runtime.close();const blobs=runtime.artifacts.blobs;await blobs.documents.close();await blobs.transfers.close();await blobs.policy.close();store.close();store=null;runtime=null;
+   const bundle=join(root,'bundle-'+index),target=join(root,'restore-'+index);await createBackup({dataDir:source,destination:bundle});await restoreBackup({bundle,dataDir:target,dryRun:true});await restoreBackup({bundle,dataDir:target,dryRun:false});store=new Store(join(target,'hive.sqlite'));runtime=new Runtime({repository:new CoreStore(store)});for(const original of prior){const restored=runtime.read(original.execution.id);assert.deepEqual(restored.artifacts,original.artifacts);assert.ok(restored.tasks.every(t=>t.status==='done'&&t.outputVerified));}
+   const held=runtime.read(eid);assert.equal(held.tasks.find(t=>t.id===fault.id).status,'unknown');assert.deepEqual(held.tasks.find(t=>t.id===fault.id).pendingEffects,['lost-write-'+index]);assert.equal(held.artifacts[0].digest,accepted.digest);assert.equal(held.tasks.some(t=>t.status==='running'),false);reports.push({caseName,logicalTasks:r.checks.logicalTasks,workers:r.usage.distinctWorkers,verifiedArtifacts:r.artifacts.length,unknownEffectRetained:true,independentOutputRetained:true,providerRequests:0});await runtime.close();store.close();runtime=null;store=null;
+  }
+  await mkdir('data/qa/framework-hardening-20261207',{recursive:true});await writeFile('data/qa/framework-hardening-20261207/task13-sustained-report.json',JSON.stringify({passed:true,mode:'controlled simulation and actual storage/verification/backup; no real model',reports},null,2));
+ }finally{await runtime?.close();store?.close();await rm(root,{recursive:true,force:true,maxRetries:8,retryDelay:100});}
+});

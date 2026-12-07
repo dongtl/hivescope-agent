@@ -53,7 +53,7 @@ export function createToolHost({ scopeRepository, receipts, commands }) {
       if (previous.digest !== digest) return publicReceipt({ callId, state: 'failed', startedAt: previous.startedAt, finishedAt: Date.now(), resultSummary: { error: { code: 'IDEMPOTENCY_CONFLICT', message: 'Call ID was reused with different arguments' } } });
       return publicReceipt(previous.state === 'started' ? { ...previous, state: 'unknown', resultSummary: { error: { code: 'EFFECT_UNKNOWN', message: 'Previous tool started without a terminal receipt; reconcile before retrying' } } } : previous);
     }
-    const entry = { callId, activationId, scopeId, requestId, tool, digest, state: 'started', startedAt: Date.now(), resultSummary: null };
+    const entry = { callId, activationId, scopeId, requestId, tool, digest, operationIdentity:{tool,...(typeof args?.path==='string'?{path:args.path}:{}),...(typeof args?.cwd==='string'?{cwd:args.cwd}:{})}, state: 'started', startedAt: Date.now(), resultSummary: null };
     await receipts.set(key, entry);
     try {
       const grant = await scopeRepository.get(scopeId, { activationId, requestId, tool, args });

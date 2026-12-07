@@ -1,0 +1,46 @@
+.hm-markdown.hm-markdown{display:block;min-width:0;max-width:100%;white-space:normal;overflow-wrap:anywhere;line-height:1.85}
+.hm-markdown.hm-markdown :is(p,ul,ol,blockquote,pre,hr,.hm-table-scroll){margin:.8em 0!important}
+.hm-markdown.hm-markdown> :first-child{margin-top:0!important}
+.hm-markdown.hm-markdown> :last-child{margin-bottom:0!important}
+.hm-markdown.hm-markdown p{font:inherit;color:inherit;white-space:pre-line;overflow-wrap:anywhere}
+.hm-markdown.hm-markdown :is(h1,h2,h3,h4,h5,h6){color:inherit;font-weight:650;line-height:1.5;margin:1.2em 0 .55em;letter-spacing:normal}
+.hm-markdown.hm-markdown h1{font-size:1.4em}
+.hm-markdown.hm-markdown h2{font-size:1.25em}
+.hm-markdown.hm-markdown h3{font-size:1.12em}
+.hm-markdown.hm-markdown :is(h4,h5,h6){font-size:1em}
+.hm-markdown.hm-markdown strong{font-weight:650;font-size:inherit}
+.hm-markdown.hm-markdown :is(ul,ol){padding-left:1.8em;white-space:normal}
+.hm-markdown.hm-markdown ul{list-style:disc}
+.hm-markdown.hm-markdown ol{list-style:decimal}
+.hm-markdown.hm-markdown li{padding-left:.2em;margin:.3em 0}
+.hm-markdown.hm-markdown li> :is(ul,ol){margin:.3em 0!important}
+.hm-markdown.hm-markdown li>p{margin:.3em 0!important}
+.hm-markdown.hm-markdown blockquote{border-left:3px solid #9dbdac;padding:.2em 1em;color:#688376;background:#eef4f0;border-radius:0 5px 5px 0}
+.hm-markdown.hm-markdown a{color:#397c69;text-decoration:underline;text-underline-offset:3px;overflow-wrap:anywhere}
+.hm-markdown.hm-markdown code{font-family:Consolas,"SFMono-Regular",monospace;font-size:.9em;letter-spacing:normal}
+.hm-markdown.hm-markdown :not(pre)>code{padding:.15em .4em;border-radius:4px;background:#e7eeea;color:#365d4e;white-space:break-spaces;overflow-wrap:anywhere}
+.hm-markdown.hm-markdown pre{display:block;max-width:100%;min-width:0;overflow:auto;white-space:pre;overflow-wrap:normal;border:1px solid #2a434d;border-radius:8px;background:#1b303a;color:#d9e7e5;padding:15px 17px;font-size:.92em;line-height:1.75;tab-size:4}
+.hm-markdown.hm-markdown pre code{display:block;padding:0;border:0;background:none;color:inherit;white-space:pre;overflow-wrap:normal;font:inherit;max-height:none}
+.hm-markdown.hm-markdown .hm-table-scroll{width:100%;max-width:100%;overflow:auto;border:1px solid #d8e5de;border-radius:7px;scrollbar-width:thin}
+.hm-markdown.hm-markdown table{border-collapse:collapse;min-width:100%;font:inherit;line-height:1.7}
+.hm-markdown.hm-markdown :is(th,td){border:1px solid #deE8e2;padding:8px 12px;vertical-align:top}
+.hm-markdown.hm-markdown th{font-weight:600;background:#eaf2ed;white-space:nowrap}
+.hm-markdown.hm-markdown tr:nth-child(even){background:#f8faf9}
+.hm-markdown.hm-markdown .task-list-item{list-style:none}
+.hm-markdown.hm-markdown .task-list-item input{width:13px;height:13px;min-height:0;vertical-align:middle;margin:0 .6em .15em -1.5em;accent-color:#5b947b;opacity:1}
+.hm-markdown.hm-markdown img{max-width:100%;height:auto;border-radius:6px}
+.hm-markdown.hm-markdown hr{border:0;border-top:1px solid #d7e4dc}
+.hs-group-message>.hm-markdown,.hp-team-message>.hm-markdown,.hs-request>.hm-markdown{font-size:12px;color:#486854;margin-top:10px;line-height:1.9}
+.hs-request-detail>.hm-markdown{font-size:12px;color:#819989;margin:8px 0}
+.hp-fact>.hm-markdown,.hp-pending>.hm-markdown{font-size:12px;color:#506f58;margin:12px 0}
+.hs-question-text{font-weight:500}
+.chat-text>.hm-markdown{margin-top:5px}
+.hu-output-preview-content>.hm-markdown{flex:1;min-width:0;background:#fff;padding:16px;max-height:500px;overflow:auto;font-size:12px}
+.hu-output-preview .hm-preview-toggle{display:flex;gap:4px;padding:10px 0}
+.hu-output-preview .hm-preview-toggle button{padding:5px 10px;border:1px solid #d9e5dd!important;border-radius:5px;background:#fff;color:#6f8c7d;font-size:11px}
+.hu-output-preview .hm-preview-toggle button[aria-pressed="true"]{background:#e2eee6;color:#376c50;border-color:#acc9b6!important}
+@media(max-width:600px){.hm-markdown.hm-markdown pre{padding:12px}.hm-markdown.hm-markdown :is(th,td){padding:7px 9px}}
+
+.hm-markdown.hm-markdown .hm-unlinked{display:inline;font:inherit;color:inherit;background:none;padding:0;margin:0;border-radius:0}
+
+.hs-question>div{min-width:0;flex:1}

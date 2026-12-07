@@ -3,7 +3,7 @@ import { resolve, join, dirname } from 'node:path';
 import { once } from 'node:events';
 import { createApp } from '../../server/main.mjs';
 import { ConversationService } from '../../server/conversations/service.mjs';
-export async function conversationApp(t, { respond, capability = () => ({ ready: true, model: 'fixture', profile: 'fixture' }), attachmentOptions = {},adapterFactory:providedAdapterFactory,coreOptions={} } = {}) {
+export async function conversationApp(t, { respond, capability = () => ({ ready: true, model: 'fixture', profile: 'fixture' }),config, attachmentOptions = {},adapterFactory:providedAdapterFactory,coreOptions={} } = {}) {
   const root = resolve('data/qa/conversation-tests'); await mkdir(root, { recursive: true }); const dataDir = await mkdtemp(join(root, 'case-'));
   const seen = [], sessions = []; let host;
   const adapterFactory = ({ toolHost }) => {
@@ -15,7 +15,7 @@ export async function conversationApp(t, { respond, capability = () => ({ ready:
       yield { kind: 'message.completed', data: { text } };
     } };
   };
-  const app = createApp({ dataDir, harness: false, conversationOptions: { adapterFactory:providedAdapterFactory?context=>providedAdapterFactory({...context,dataDir}):adapterFactory, capability, attachmentOptions }, coreOptions: { adapterFactory: () => ({ async openSession(ref) { return ref; }, async resume(ref) { return ref; }, async *sendInput() { yield { kind: 'message.completed', data: { text: 'fixture worker has not delivered' } }; }, async checkpoint(ref) { return ref; }, async cancel() { return { state: 'interrupted', pendingEffects: [] }; }, async close() {} }),...coreOptions } });
+  const app = createApp({ dataDir, harness: false, conversationOptions: {config, adapterFactory:providedAdapterFactory?context=>providedAdapterFactory({...context,dataDir}):adapterFactory, capability, attachmentOptions }, coreOptions: { adapterFactory: () => ({ async openSession(ref) { return ref; }, async resume(ref) { return ref; }, async *sendInput() { yield { kind: 'message.completed', data: { text: 'fixture worker has not delivered' } }; }, async checkpoint(ref) { return ref; }, async cancel() { return { state: 'interrupted', pendingEffects: [] }; }, async close() {} }),...coreOptions } });
   t.after(async () => { await app.close(); if (dirname(dataDir) === root && dataDir.startsWith(join(root, 'case-'))) await rm(dataDir, { recursive: true, force: true, maxRetries: 8, retryDelay: 100 }); });
   await app.ready; app.server.listen(0, '127.0.0.1'); await once(app.server, 'listening');
   const base = 'http://127.0.0.1:' + app.server.address().port, service = app.coordinator.conversations;

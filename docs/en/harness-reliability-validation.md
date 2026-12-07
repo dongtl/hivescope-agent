@@ -1,4 +1,6 @@
-# Harness permissions, swarm collaboration and work settlement
+#> Scope clarification: this document's complex task was a separate QA conversation, not the user's later-inspected original failed execution. See [original-task validation](original-task-validation.md) for that recovery and complete rerun.
+
+ Harness permissions, swarm collaboration and work settlement
 
 [简体中文](../harness-reliability-validation.md) · [Documentation](../README.md)
 

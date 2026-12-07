@@ -1,12 +1,13 @@
 import {observeModelAdmissions} from './model-activity.mjs';
 import { spawn } from 'node:child_process';
-import { mkdir, writeFile, readFile, rename } from 'node:fs/promises';
+import { mkdir, writeFile, readFile, rename, readdir } from 'node:fs/promises';
 import { resolve, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { randomUUID, createHash } from 'node:crypto';
 import { harnessPython } from '../harness.mjs';
 import { decodeEnvelope, sanitizeActivity } from './protocol.mjs';
 import { createMcpHost, buildScopedPatch } from './mcp.mjs';
+import {saveJournal,saveJournalSync} from '../local/journal.mjs';
 import { InputJournal } from './input-journal.mjs';
 import { hiveApprovalRequired } from './native-policy.mjs';
 import {createRequestProxy} from './request-proxy.mjs';
@@ -107,16 +108,14 @@ export function createDeepSeekAdapter({ config = {}, dataRoot, toolHost, permiss
     if (call.op === 'start' || call.op === 'check') {
       const context = await contextFor(entry);
       if (current.cancelled || context.revision !== current.permissionContext.revision || context.preset !== current.permissionContext.preset) throw fail('PERMISSION_CHANGED', 'Permission changed before native dispatch');
-      const decision = await permissionHost?.authorize?.({...context, ...entry.identity, requestId:current.requestId}, call) || {kind:'allow'};
+      const {resourceDigest,...decision} = await permissionHost?.authorize?.({...context, ...entry.identity, requestId:current.requestId}, call) || {kind:'allow'};
       const latest=await contextFor(entry);if(current!==entry.current||current.cancelled||latest.revision!==current.permissionContext.revision||latest.preset!==current.permissionContext.preset)throw fail('PERMISSION_CHANGED','Permission changed during native authorization');
       const callKey=nativeCallKey(call.sessionId||entry.identity.nativeSessionId,call.callId);
-      if (call.op === 'check') {current.nativeCalls.set(callKey,{name:call.name,args:call.args});return {...decision,preset:context.preset,writableRoots:context.nativeWritableRoots||[]};}
+      if (call.op === 'check') {current.nativeCalls.set(callKey,{name:call.name,args:call.args,cwd:call.cwd,resourceDigest});return {...decision,preset:context.preset,writableRoots:context.nativeWritableRoots||[]};}
       if (decision.kind === 'deny') throw fail('SCOPE_DENIED',decision.reason || 'The native call is outside this task authority');
-      if (decision.kind === 'ask' || hiveApprovalRequired(call.name, context.preset)) {
-        const grant = current.approvalGrants.get(callKey);
-        if (!grant || grant.digest !== argumentDigest(call.args)) throw fail('APPROVAL_REQUIRED', 'This tool input has no matching one-operation approval');
-        current.approvalGrants.delete(callKey);
-      }
+      const grant=current.approvalGrants.get(callKey);
+      if(grant&&(grant.digest!==argumentDigest(call.args)||grant.cwd!==call.cwd||grant.resourceDigest!==resourceDigest)||!grant&&(decision.kind==='ask'||hiveApprovalRequired(call.name,context.preset)))throw fail('APPROVAL_REQUIRED','This tool input, working directory or physical target has no matching one-operation approval');
+      if(grant)current.approvalGrants.delete(callKey);
     }
     await permissionHost?.nativeEffect?.({...current.permissionContext,...entry.identity,requestId:current.requestId}, call);
     if (!call.name?.startsWith('mcp__hive__') && ['start','finish','unknown'].includes(call.op)) {
@@ -130,14 +129,14 @@ export function createDeepSeekAdapter({ config = {}, dataRoot, toolHost, permiss
     current.approvals.set(p.approvalId, controller); approvalWait(entry, 1);
     try {
       const checked=current.nativeCalls.get(nativeCallKey(p.sessionId,p.callId));
-      if(checked){if(checked.name!==p.toolName||'arguments'in p&&argumentDigest(p.arguments)!==argumentDigest(checked.args))throw fail('APPROVAL_CALL_MISMATCH','Approval details differ from the immutable tool input');p.arguments=checked.args;}
-      if(p.callId&&!('arguments'in p))throw fail('APPROVAL_DETAILS_UNAVAILABLE','No verified original arguments are available for this approval');
+      if(checked){if(checked.name!==p.toolName||'arguments'in p&&argumentDigest(p.arguments)!==argumentDigest(checked.args)||p.cwd!==undefined&&p.cwd!==checked.cwd)throw fail('APPROVAL_CALL_MISMATCH','Approval details differ from the immutable tool input');p.arguments=checked.args;p.cwd=checked.cwd;}
+      if(p.callId&&(!checked||!('arguments'in p)))throw fail('APPROVAL_DETAILS_UNAVAILABLE','No verified original arguments are available for this approval');
       context = await contextFor(entry);
       if (context.revision !== current.permissionContext.revision || current.cancelled) throw fail('PERMISSION_CHANGED', 'Approval is stale');
       const decision = await permissionHost?.request?.({...context,...entry.identity,requestId:current.requestId}, p, {signal:controller.signal}) || {outcome:'rejected'};
       const latest=await contextFor(entry);
       const outcome = !current.cancelled && !controller.signal.aborted && latest.revision===current.permissionContext.revision && ['allowed-once','rejected','cancelled'].includes(decision.outcome) ? decision.outcome : 'cancelled';
-      if (outcome === 'allowed-once' && p.callId) current.approvalGrants.set(nativeCallKey(p.sessionId,p.callId), {digest:argumentDigest(p.arguments)});
+      if (outcome === 'allowed-once' && p.callId) current.approvalGrants.set(nativeCallKey(p.sessionId,p.callId), {digest:argumentDigest(p.arguments),cwd:p.cwd,resourceDigest:checked.resourceDigest});
       const receipt = await entry.rpc({op:'approval',approvalId:p.approvalId,requestId:p.requestId,outcome});
       if(receipt.approvalId!==p.approvalId||receipt.outcome!==outcome||receipt.delivered!==true)throw fail('APPROVAL_DELIVERY_UNKNOWN','The native decision receipt does not match this request');
       await permissionHost?.delivered?.(context, p.approvalId, receipt);
@@ -210,7 +209,7 @@ export function createDeepSeekAdapter({ config = {}, dataRoot, toolHost, permiss
   function transportFailure(entry, error) {
     if (entry.expectedExit || entry.failure) return;
     entry.failure = error; entry.transportBroken = true; entry.phase = 'closing';
-    if (entry.current) entry.current.cancelled = true;
+    if (entry.current) {entry.current.cancelled = true;entry.current.preparation?.abort(error);}
     settlePending(entry, error);
     entry.disposal = cleanup(entry, true).then((result) => {
       if (entry.current) entry.journal.finish(entry.current.requestId, 'unknown', result.effects);
@@ -272,6 +271,17 @@ export function createDeepSeekAdapter({ config = {}, dataRoot, toolHost, permiss
     const entry = { slot, identity: slot.identity, session: null, phase: 'opening', seq: 0, pending: new Map(), current: null, journal: new InputJournal(join(folder, 'input-receipts.json')) };
     slot.entry = entry;
     try {
+      // A prepared activation has no admitted input or native history to resume.
+      // Preserve its identity and use the official start API only with durable proof.
+      const admissionFile=join(folder,'activation-admission.json');
+      const admission=await readFile(admissionFile,'utf8').then(JSON.parse).catch(error=>{if(error.code==='ENOENT')return null;throw error;});
+      const nativeFiles=await readdir(join(folder,'native'),{recursive:true}).catch(error=>{if(error.code==='ENOENT')return [];throw error;});
+      const hasHistory=nativeFiles.some(path=>/session\.v4\.jsonl(?:\.zstd)?$/.test(path)),prepared=admission?.schemaVersion===1&&admission.nativeSessionId===entry.identity.nativeSessionId&&admission.state==='prepared';
+      if(!saved){
+        if(entry.journal.values.size||hasHistory||admission&&!prepared)throw fail('SESSION_CORRUPT','A missing reference cannot discard existing native input evidence');
+        if(!admission)await saveJournal(admissionFile,{schemaVersion:1,nativeSessionId:entry.identity.nativeSessionId,state:'prepared'});
+      }
+      if(saved&&!entry.journal.values.size&&prepared&&!hasHistory)mode='open';
       entry.mcp = await createMcpHost({ toolHost, session: entry.identity, getRequest: () => ['running','closing'].includes(entry.phase) ? entry.current : null, onActivity: (event) => emit(entry, event.kind, event.data, event.requestId), ...(config.permissions?{nativePolicy:call=>nativePolicy(entry,call)}:{}) });
       if(config.permissions){const observation=observeModelAdmissions(modelHost?.acquire,{queued:e=>emit(entry,'model.queued',{callId:e.id},e.requestId),cancelled:e=>emit(entry,'model.finished',{callId:e.id,outcome:'cancelled'},e.requestId)});entry.modelProxy=await createRequestProxy({upstreamBaseURL:config.baseUrl||process.env.DEEPSEEK_BASE_URL||'https://api.deepseek.com/anthropic',apiKey:config.apiKey||process.env.DEEPSEEK_API_KEY,getRequest:()=>entry.phase==='running'?entry.current:null,acquire:observation.acquire,onStart:e=>{observation.started(e);emit(entry,'model.started',{callId:e.id},e.requestId);},onFinish:e=>emit(entry,'model.finished',{callId:e.id,outcome:String(e.status),durationMs:e.durationMs},e.requestId)});}
       const patch = join(folder, 'scoped.patch.json'); await writeFile(patch, JSON.stringify(buildScopedPatch({...entry.mcp,permissions:config.permissions,policyPlugin:fileURLToPath(new URL('./native-policy.mjs',import.meta.url)),sessionRoot:join(folder,'native','sessions'),toolCallTimeoutMs:(config.fileIOTimeoutMs??600000)+50000})), 'utf8');
@@ -319,7 +329,7 @@ export function createDeepSeekAdapter({ config = {}, dataRoot, toolHost, permiss
       return entry.control.promise;
     }
     if (!entry.current || entry.current.requestId !== requestId) { if (entry.current) throw fail('INVALID_REQUEST', 'Cancellation targets another input'); return { state: 'already_idle', pendingEffects: [] }; }
-    entry.current.cancelled = true; entry.phase = 'closing';
+    entry.current.cancelled = true; entry.current.preparation?.abort(fail('INTERRUPTED','Input was interrupted')); entry.phase = 'closing';
     const control = { requestId, promise: null }; entry.control = control;
     control.promise = (async () => {
       const effectsPromise = entry.mcp.cancel(requestId);
@@ -335,23 +345,55 @@ export function createDeepSeekAdapter({ config = {}, dataRoot, toolHost, permiss
     })();
     return control.promise;
   }
+  function assertInputOwner(entry,current){
+    if(current.preparation.signal.aborted)throw current.preparation.signal.reason;
+    if(entry.failure)throw entry.failure;
+    if(current.cancelled||current.signal?.aborted)throw fail('INTERRUPTED','Input was cancelled before dispatch');
+    if(entry.current!==current||!['preparing','running'].includes(entry.phase))throw fail('SESSION_CLOSING','Activation is no longer available');
+  }
+  async function preparing(entry,current,operation){
+    assertInputOwner(entry,current);
+    let listener;
+    const stopped=new Promise((_,reject)=>{listener=()=>reject(current.preparation.signal.reason);current.preparation.signal.addEventListener('abort',listener,{once:true});});
+    try{const result=await Promise.race([Promise.resolve().then(()=>{assertInputOwner(entry,current);return operation();}),stopped]);assertInputOwner(entry,current);return result;}
+    finally{current.preparation.signal.removeEventListener('abort',listener);}
+  }
+  function inputOwner(entry,requestId,signal){
+    if(entry.phase==='closing'||entry.control)throw fail('SESSION_CLOSING','Previous input is still closing');
+    if(entry.phase!=='idle'||entry.current)throw fail('SESSION_BUSY','Activation already owns an input');
+    if(signal?.aborted)throw fail('INTERRUPTED','Input was cancelled before admission');
+    const current={requestId,queue:queue(),cancelled:false,done:false,issued:false,signal,preparation:new AbortController(),approvals:new Map(),approvalGrants:new Map(),nativeCalls:new Map()};
+    entry.current=current;entry.phase='preparing';return current;
+  }
+  async function configureOwnedPermissions(entry,current,{preset,workingDirectory}){
+    if(!entry.catalog?.options.some(o=>o.value===preset))throw fail('INVALID_PERMISSION','The selected preset is not advertised by the native runtime');
+    let receipt;
+    try{receipt=await preparing(entry,current,()=>entry.rpc({op:'permissions',preset,...(workingDirectory?{workingDirectory}:{})}));}
+    catch(error){current.permissionFailed=true;throw error;}
+    if(receipt.verified!==true||receipt.preset!==preset){current.permissionFailed=true;throw fail('PERMISSION_NOT_CONFIRMED','The official runtime did not confirm this preset');}
+    entry.permission=receipt;
+    return {...receipt,catalog:structuredClone(entry.catalog),nativeSessionId:entry.identity.nativeSessionId,profile};
+  }
+  async function releaseInputOwner(entry,current){
+    for(const controller of current.approvals.values())controller.abort();
+    if(!current.done&&!entry.control&&!entry.disposal&&(current.issued||current.permissionFailed))await cancelEntry(entry,current.requestId);
+    if(entry.control)await entry.control.promise;
+    if(entry.disposal)await entry.disposal;
+    if(entry.current===current&&entry.phase!=='quarantined'){entry.current=null;if(['running','preparing'].includes(entry.phase))entry.phase='idle';}
+  }
   const adapter = {
     supportsApprovals: Boolean(config.permissions),
     managesModelRequests:Boolean(config.permissions&&modelHost?.acquire),
     async configurePermissions({session,preset,workingDirectory}) {
       if (!config.permissions) throw fail('PERMISSIONS_NOT_CONNECTED','Native permissions require the official SDK profile');
-      const entry = await connect(session,'resume');
-      if (!entry.catalog?.options.some(o=>o.value===preset)) throw fail('INVALID_PERMISSION','The selected preset is not advertised by the native runtime');
-      if (entry.phase !== 'idle' || entry.current) throw fail('SESSION_BUSY','Stop the current input before changing native permissions');
-      const receipt = await entry.rpc({op:'permissions',preset,...(workingDirectory?{workingDirectory}:{} )});
-      if (receipt.verified !== true || receipt.preset !== preset) throw fail('PERMISSION_NOT_CONFIRMED','The official runtime did not confirm this preset');
-      entry.permission = receipt;
-      return {...receipt,catalog:structuredClone(entry.catalog),nativeSessionId:entry.identity.nativeSessionId,profile};
+      const entry=await connect(session,'resume'),current=inputOwner(entry,null);
+      try{const receipt=await configureOwnedPermissions(entry,current,{preset,workingDirectory});current.done=true;return receipt;}
+      finally{await releaseInputOwner(entry,current);}
     },
     async inspectSession(session, { requestId } = {}) {
       validate(session); await storedRef(session);
       const slot = slots.get(keyOf(session.activationId));
-      if (slot?.entry && !['closed', 'quarantined'].includes(slot.entry.phase)) { assertReference(slot.identity, session); return { state: 'running', evidence: 'owned_live_activation', nativeSessionId: session.nativeSessionId, inputState: slot.entry.current ? 'issued' : null, pendingEffects: [] }; }
+      if (slot?.entry && !['closed', 'quarantined'].includes(slot.entry.phase)) { assertReference(slot.identity, session); return { state: 'running', evidence: 'owned_live_activation', nativeSessionId: session.nativeSessionId, inputState: slot.entry.current?.requestId ? slot.entry.journal.get(slot.entry.current.requestId)?.state||null : null, pendingEffects: [] }; }
       return inspectPersisted(session, requestId);
     },
     async openSession({ agentId, activationId, scopeId }) {
@@ -362,43 +404,35 @@ export function createDeepSeekAdapter({ config = {}, dataRoot, toolHost, permiss
     async *sendInput({ session, requestId, input, signal }) {
       checkId(requestId);
       const entry = await connect(session, 'resume');
-      if (entry.phase === 'closing' || entry.control) throw fail('SESSION_CLOSING', 'Previous input is still closing');
-      if (entry.phase !== 'idle' || entry.current) throw fail('SESSION_BUSY', 'Activation already owns an input');
-      if (signal?.aborted) throw fail('INTERRUPTED', 'Input was cancelled before admission');
-      const permissionContext = config.permissions ? await contextFor(entry) : null;
-      if(permissionContext)entry.lastPermissionContext=permissionContext;
-      if (permissionContext) {
-        const receipt = await adapter.configurePermissions({session:entry.session,preset:permissionContext.preset,workingDirectory:permissionContext.workingDirectory});
-        await permissionHost?.applied?.({...permissionContext,...entry.identity},receipt);
-        signal?.throwIfAborted();
-      }
-      entry.journal.claim(requestId, input);
-      const current = { requestId, queue: queue(), cancelled: false, done: false, permissionContext,signal, approvals:new Map(),approvalGrants:new Map(),nativeCalls:new Map() };
-      entry.current = current; entry.phase = 'running';
-      const abort = () => { void cancelEntry(entry, requestId).catch(() => {}); };
-      signal?.addEventListener('abort', abort, { once: true });
-      if(!entry.modelProxy)emit(entry, 'model.started', {});
-      void entry.rpc({ op: 'input', input, requestId }, config.turnTimeoutMs ?? null).then(async (result) => {
-        await entry.modelProxy?.whenIdle(requestId);
-        if (current.cancelled) throw fail('INTERRUPTED', 'Input was interrupted');
-        entry.journal.finish(requestId, 'completed'); current.done = true;
-        if(!entry.modelProxy)emit(entry, 'model.finished', {}); emit(entry, 'message.completed', { text: result.text }); current.queue.finish();
-      }).catch(async (error) => {
-        try {
-          if (entry.disposal) await entry.disposal;
-          else if (entry.control) await entry.control.promise;
-          else await cancelEntry(entry, requestId);
-        } catch { entry.phase = 'quarantined'; }
-        current.done = true; current.queue.finish(error);
-      });
-      try { for await (const event of current.queue) yield event; }
-      finally {
-        for (const controller of current.approvals.values()) controller.abort();
-        signal?.removeEventListener('abort', abort);
-        if (!current.done && !entry.control && !entry.disposal) await cancelEntry(entry, requestId);
-        if (entry.control) await entry.control.promise;
-        if (entry.disposal) await entry.disposal;
-        if (entry.current === current && entry.phase !== 'quarantined') { entry.current = null; if (entry.phase === 'running') entry.phase = 'idle'; }
+      const current=inputOwner(entry,requestId,signal);
+      const abort=()=>{void cancelEntry(entry,requestId).catch(()=>{});};
+      signal?.addEventListener('abort',abort,{once:true});
+      try{
+        const permissionContext=config.permissions?await preparing(entry,current,()=>contextFor(entry)):null;
+        current.permissionContext=permissionContext;
+        if(permissionContext){
+          entry.lastPermissionContext=permissionContext;
+          const receipt=await configureOwnedPermissions(entry,current,{preset:permissionContext.preset,workingDirectory:permissionContext.workingDirectory});
+          await preparing(entry,current,()=>permissionHost?.applied?.({...permissionContext,...entry.identity},receipt));
+        }
+        assertInputOwner(entry,current);
+        saveJournalSync(join(folderOf(entry.identity),'activation-admission.json'),{schemaVersion:1,nativeSessionId:entry.identity.nativeSessionId,state:'input_admitted',requestId});
+        assertInputOwner(entry,current);
+        entry.journal.claim(requestId,input);current.issued=true;entry.phase='running';
+        if(!entry.modelProxy)emit(entry,'model.started',{});
+        void entry.rpc({op:'input',input,requestId},config.turnTimeoutMs??null).then(async result=>{
+          await entry.modelProxy?.whenIdle(requestId);
+          if(current.cancelled)throw fail('INTERRUPTED','Input was interrupted');
+          entry.journal.finish(requestId,'completed');current.done=true;
+          if(!entry.modelProxy)emit(entry,'model.finished',{});emit(entry,'message.completed',{text:result.text});current.queue.finish();
+        }).catch(async error=>{
+          try{if(entry.disposal)await entry.disposal;else if(entry.control)await entry.control.promise;else await cancelEntry(entry,requestId);}catch{entry.phase='quarantined';}
+          current.done=true;current.queue.finish(error);
+        });
+        for await(const event of current.queue)yield event;
+      }finally{
+        signal?.removeEventListener('abort',abort);
+        await releaseInputOwner(entry,current);
       }
     },
     async cancel({ session, requestId }) {
