@@ -13,7 +13,7 @@ import {createRequestProxy} from './request-proxy.mjs';
 
 const fail = (code, message) => Object.assign(new Error(message), { code });
 export function nativeMaxTokens(config={},env=process.env){
-  const raw=config.maxTokens??env.HIVE_MODEL_MAX_TOKENS??16384,value=Number(raw);
+  const raw=config.maxTokens??env.HIVE_MODEL_MAX_TOKENS;if(raw===undefined)return undefined;const value=Number(raw);
   if(!/^\d+$/.test(String(raw))||!Number.isSafeInteger(value)||value<1)throw fail('INVALID_OUTPUT_BUDGET','HIVE_MODEL_MAX_TOKENS must be a positive safe integer accepted by the configured provider');
   return value;
 }
@@ -89,7 +89,7 @@ export function createDeepSeekAdapter({ config = {}, dataRoot, toolHost, permiss
   }
   function approvalWait(entry, delta) {
     entry.approvalWaiters = Math.max(0, (entry.approvalWaiters || 0) + delta);
-    for (const op of entry.pending.values()) if (op.payload.op === 'input') {
+    for (const op of entry.pending.values()) if (op.payload.op === 'input'&&op.remaining!==null) {
       if (delta > 0 && !op.paused) { op.remaining = Math.max(1, op.remaining - (Date.now()-op.startedAt)); clearTimeout(op.timer); op.paused = true; }
       else if (!entry.approvalWaiters && op.paused) { op.paused = false; op.startTimer(); }
     }
@@ -259,7 +259,7 @@ export function createDeepSeekAdapter({ config = {}, dataRoot, toolHost, permiss
       const id = randomUUID(), packet = JSON.stringify({ v: 1, id, type: 'request', payload }) + '\n';
       if (Buffer.byteLength(packet) > 1048576) return reject(fail('PACKET_TOO_LARGE', 'Native input exceeds the bridge limit'));
       const operation = {resolve,reject,payload,remaining:timeout,startedAt:Date.now(),paused:false,timer:null,startTimer(){this.startedAt=Date.now();this.timer=setTimeout(()=>{entry.pending.delete(id);reject(fail('NATIVE_TIMEOUT','Native operation timed out; its effects require reconciliation'));},this.remaining);}};
-      operation.startTimer(); entry.pending.set(id, operation); proc.stdin.write(packet);
+      if(timeout!==null)operation.startTimer(); entry.pending.set(id, operation); proc.stdin.write(packet);
     });
   }
   async function initialize(slot, supplied, mode) {
@@ -275,7 +275,7 @@ export function createDeepSeekAdapter({ config = {}, dataRoot, toolHost, permiss
       entry.mcp = await createMcpHost({ toolHost, session: entry.identity, getRequest: () => ['running','closing'].includes(entry.phase) ? entry.current : null, onActivity: (event) => emit(entry, event.kind, event.data, event.requestId), ...(config.permissions?{nativePolicy:call=>nativePolicy(entry,call)}:{}) });
       if(config.permissions){const observation=observeModelAdmissions(modelHost?.acquire,{queued:e=>emit(entry,'model.queued',{callId:e.id},e.requestId),cancelled:e=>emit(entry,'model.finished',{callId:e.id,outcome:'cancelled'},e.requestId)});entry.modelProxy=await createRequestProxy({upstreamBaseURL:config.baseUrl||process.env.DEEPSEEK_BASE_URL||'https://api.deepseek.com/anthropic',apiKey:config.apiKey||process.env.DEEPSEEK_API_KEY,getRequest:()=>entry.phase==='running'?entry.current:null,acquire:observation.acquire,onStart:e=>{observation.started(e);emit(entry,'model.started',{callId:e.id},e.requestId);},onFinish:e=>emit(entry,'model.finished',{callId:e.id,outcome:String(e.status),durationMs:e.durationMs},e.requestId)});}
       const patch = join(folder, 'scoped.patch.json'); await writeFile(patch, JSON.stringify(buildScopedPatch({...entry.mcp,permissions:config.permissions,policyPlugin:fileURLToPath(new URL('./native-policy.mjs',import.meta.url)),sessionRoot:join(folder,'native','sessions'),toolCallTimeoutMs:(config.fileIOTimeoutMs??600000)+50000})), 'utf8');
-      const options = { cwd: join(folder, 'workspace'), dsh_home: join(folder, 'native'), profile, ...(config.permissions?{approval_requests:true}:{}), patches: [patch], provider: 'deepseek-official', model: config.model ?? process.env.HIVE_MODEL ?? 'deepseek-v4-flash', max_tokens: nativeMaxTokens(config), initialize_timeout_seconds: 25, shutdown_timeout_seconds: 15, ...(entry.modelProxy?{base_url:entry.modelProxy.url,api_key:entry.modelProxy.token}:{...(config.baseUrl?{base_url:config.baseUrl}:{}),...(config.apiKey?{api_key:config.apiKey}:{})}), ...(process.platform === 'win32' ? { runtime_cwd: 'C:/' } : {}) };
+      const options = { cwd: join(folder, 'workspace'), dsh_home: join(folder, 'native'), profile, ...(config.permissions?{approval_requests:true}:{}), patches: [patch], provider: 'deepseek-official', model: config.model ?? process.env.HIVE_MODEL ?? 'deepseek-v4-flash', ...(nativeMaxTokens(config)!==undefined?{max_tokens:nativeMaxTokens(config)}:{}), initialize_timeout_seconds: 25, shutdown_timeout_seconds: 15, ...(entry.modelProxy?{base_url:entry.modelProxy.url,api_key:entry.modelProxy.token}:{...(config.baseUrl?{base_url:config.baseUrl}:{}),...(config.apiKey?{api_key:config.apiKey}:{})}), ...(process.platform === 'win32' ? { runtime_cwd: 'C:/' } : {}) };
       wire(entry, spawnProcess(config.python ?? harnessPython(), ['-B', fileURLToPath(new URL('./session_bridge.py', import.meta.url))], { cwd: folder, windowsHide: true, env: { ...process.env, PYTHONUTF8: '1',...(entry.modelProxy?{DEEPSEEK_API_KEY:entry.modelProxy.token,DEEPSEEK_BASE_URL:entry.modelProxy.url}:{}) }, stdio: ['pipe', 'pipe', 'pipe'] }));
       await lifecycle(entry, 'opening');
       const opened = await entry.rpc({ op: mode, nativeSessionId: entry.identity.nativeSessionId, options, recoveryFile: join(folder, 'bridge-recovery.json') });
@@ -378,7 +378,7 @@ export function createDeepSeekAdapter({ config = {}, dataRoot, toolHost, permiss
       const abort = () => { void cancelEntry(entry, requestId).catch(() => {}); };
       signal?.addEventListener('abort', abort, { once: true });
       if(!entry.modelProxy)emit(entry, 'model.started', {});
-      void entry.rpc({ op: 'input', input, requestId }, config.turnTimeoutMs ?? (config.fileIOTimeoutMs??600000)+120000).then(async (result) => {
+      void entry.rpc({ op: 'input', input, requestId }, config.turnTimeoutMs ?? null).then(async (result) => {
         await entry.modelProxy?.whenIdle(requestId);
         if (current.cancelled) throw fail('INTERRUPTED', 'Input was interrupted');
         entry.journal.finish(requestId, 'completed'); current.done = true;

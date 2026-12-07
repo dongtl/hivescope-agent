@@ -215,3 +215,16 @@ test('malformed_and_partial_native_packets_settle_then_allow_explicit_recovery',
     assert.equal((await collect(adapter.sendInput({ session, requestId: 'after-recovery', input: 'new input' }))).at(-1).data.text, session.nativeSessionId + ':1');
   }
 });
+
+
+test('default_native_activity_is_not_cut_off_by_the_file_transfer_deadline',async t=>{
+ const adapter=await setup(t,{fileIOTimeoutMs:1});const session=await adapter.openSession({agentId:'worker-1',activationId:'act-long',scopeId:'scope-1'});
+ t.mock.timers.enable({apis:['setTimeout']});
+ const iterator=adapter.sendInput({session,requestId:'long-native-activity',input:'block'});
+ assert.equal((await iterator.next()).value.kind,'model.started');
+ const rest=collect(iterator).then(()=>null,error=>error.code);t.mock.timers.tick(120002);
+ await new Promise(resolve=>setImmediate(resolve));
+ await adapter.cancel({session,requestId:'long-native-activity'});
+ assert.equal(await rest,'INTERRUPTED','An application cancellation, not the unrelated file timeout, must end a default native input');
+ t.mock.timers.reset();
+});

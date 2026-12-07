@@ -85,10 +85,11 @@ export function createToolHost({ scopeRepository, receipts, commands }) {
         }
       } else if (tool === 'file.list') {
         keysOnly(args, ['path']);
-        const virtual = grant.listMaterials?.(args.path);
+        const directoryPath=typeof args.path==='string'&&/[\\/]$/.test(args.path)?args.path.slice(0,-1):args.path;
+        const virtual = grant.listMaterials?.(directoryPath);
         if (virtual) result = { entries: virtual.slice(0, 500), hasMore: virtual.length > 500 };
         else {
-          const path = await resolveScopedPath(grant, args.path, 'read');
+          const path = await resolveScopedPath(grant, directoryPath, 'read');
           result = { entries: (await readdir(path, { withFileTypes: true })).slice(0, 500).map((entry) => ({ name: entry.name, kind: entry.isDirectory() ? 'directory' : entry.isSymbolicLink() ? 'link' : 'file' })) };
         }
       } else if (tool === 'file.write') {

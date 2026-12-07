@@ -27,7 +27,7 @@ test('installed_native_profile_runs_scoped_tools_and_restores_its_history', { ti
   });
   server.listen(0, '127.0.0.1'); await once(server, 'listening');
   const host = createToolHost({ scopeRepository: new Map([['scope-1', grant]]), receipts: new Map(), commands: {} });
-  const adapter = createDeepSeekAdapter({ dataRoot: join(root, 'sessions'), toolHost: host, config: { apiKey: 'local-native-fixture', baseUrl: 'http://127.0.0.1:' + server.address().port + '/v1', turnTimeoutMs: 15000 } });
+  const adapter = createDeepSeekAdapter({ dataRoot: join(root, 'sessions'), toolHost: host, config: { apiKey: 'local-native-fixture', baseUrl: 'http://127.0.0.1:' + server.address().port + '/v1', turnTimeoutMs: 15000, maxTokens:16384 } });
   try {
     const session = await adapter.openSession({ agentId: 'worker-1', activationId: 'activation-1', scopeId: 'scope-1' });
     const activities = [];

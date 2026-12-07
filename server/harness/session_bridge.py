@@ -57,15 +57,19 @@ class SessionBridge:
         self.cancelled = True
         self.withdraw_approvals()
         self.withdraw_questions()
+        sdk_closed = False
         if self.harness:
             self.native_proc = self.native_proc or getattr(self.harness.client, '_proc', None)
             self.harness.close()
+            sdk_closed = True
         if self.worker:
             self.worker.join(timeout=2)
         if self.approval_thread:
             self.approval_thread.join(timeout=2)
         native = self.native_proc
-        stopped = bool(native is not None and native.poll() is not None and (not self.worker or not self.worker.is_alive()))
+        # Official close waits for its owned process, then clears client._proc.
+        closed_without_handle = sdk_closed and native is None and getattr(self.harness.client, '_proc', None) is None
+        stopped = bool((closed_without_handle or (native is not None and native.poll() is not None)) and (not self.worker or not self.worker.is_alive()))
         if self.input_state == 'issued':
             self.input_state = 'interrupted'
         self.record_recovery('stopped' if stopped else 'unknown', stopped)
@@ -252,13 +256,26 @@ class SessionBridge:
                     with self.approval_lock:
                         self.tool_calls[(payload.get('sessionId'), call_id)] = {'arguments': arguments}
                         self.call_ready.notify_all()
+        kind = 'native.event'
         data = {'nativeType': native_type}
+        origin = payload.get('sessionId')
+        if isinstance(origin, str) and origin != self.native_id:
+            data['originSessionId'] = origin
+        if item.method in ('subagent.started', 'subagent.finished'):
+            kind = 'native.child.started' if item.method == 'subagent.started' else 'native.child.finished'
+            for key in ('parentSessionId', 'childSessionId', 'name'):
+                value = payload.get(key)
+                if isinstance(value, str) and 0 < len(value) <= 128:
+                    data[key] = value
+            state = payload.get('status', payload.get('state'))
+            if isinstance(state, str) and len(state) <= 128:
+                data['state'] = state
         if isinstance(event.get('seq'), int):
             data['nativeSeq'] = event['seq']
         with self.sequence_lock:
             self.sequence += 1
             seq = self.sequence
-        self.send(wire_id, 'activity', {'requestId': logical_id, 'sessionId': self.native_id, 'localSeq': seq, 'kind': 'native.event', 'at': int(time.time() * 1000), 'data': data})
+        self.send(wire_id, 'activity', {'requestId': logical_id, 'sessionId': self.native_id, 'localSeq': seq, 'kind': kind, 'at': int(time.time() * 1000), 'data': data})
 
     def run(self, request_id, text, logical_id):
         try:

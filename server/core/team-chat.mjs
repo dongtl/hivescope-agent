@@ -2,6 +2,11 @@ import { randomUUID } from 'node:crypto';
 import { digest, fail } from './contracts.mjs';
 const copyRefs=refs=>refs.map(({kind,id,version,digest})=>({kind,id,version,digest}));
 export function businessComplete(snapshot) { const tasks=snapshot.tasks.filter(t=>!['team_chat','project_coordination'].includes(t.purpose));return tasks.length>0&&tasks.every(t=>['done','cancelled'].includes(t.status)||(t.successorTaskId&&tasks.some(n=>n.id===t.successorTaskId&&n.status==='done'))); }
+export function settledBusinessStatus(snapshot){
+ if(!businessComplete(snapshot)||snapshot.tasks.some(t=>t.cleanupState==='unknown'))return null;
+ const business=snapshot.tasks.filter(t=>!['team_chat','project_coordination'].includes(t.purpose)),ids=new Set(business.map(t=>t.id)),roots=business.filter(t=>!t.parentTaskId||!ids.has(t.parentTaskId));
+ return roots.some(t=>t.status==='cancelled')?'cancelled':'completed';
+}
 export function retryChat(snapshot, messageId, emit) {
   const source=snapshot.messages.find(m=>m.id===messageId&&m.sender.kind==='human'),tasks=snapshot.tasks.filter(t=>t.purpose==='team_chat'&&t.chatMessageId===messageId);
   if(!source||!tasks.length)fail('TASK_NOT_FOUND');if(source.replyCancelled)fail('CHAT_CANCELLED','Send a new message to restart cancelled communication');
@@ -28,6 +33,7 @@ export function createChatWork(snapshot, emit, now) {
   for (const message of chatNeeded(snapshot)) {
     const team = snapshot.teams.find(t => t.id === message.teamId), goal = message.text;
     for(const recipientId of message.recipientIds?.length?message.recipientIds:[team.leadId]){
+      if(snapshot.agents.find(a=>a.id===recipientId)?.observedNative)continue;
       const task = { id: 'task_' + randomUUID(), title: message.locale==='en'?'Respond to team chat':'回应组内沟通', goal, purpose: 'team_chat', chatMessageId: message.id,chatRecipientId:recipientId,...(message.materialRefs!==undefined?{chatMaterialRefs:copyRefs(message.materialRefs)}:{}), ...(message.locale?{locale:message.locale}:{}), teamId: team.id, scopeId: team.scopeId, preferredAgentId: recipientId, dependencyIds: [], inputs: message.materialRefs?copyRefs(message.materialRefs):[], acceptance: { kind: 'conversation', messageId: message.id }, capabilities: ['file.read','file.list'], writeHints: [], taskVersion: 1, inputDigest: digest({ goal, messageId: message.id,recipientId,materialRefs:message.materialRefs }), status: 'ready', ownerId: null, attemptId: null, leaseId: null, leaseExpiresAt: null, createdAt: now };
       snapshot.tasks.push(task); emit('team.chat_queued', { taskId: task.id, messageId: message.id, teamId: team.id,agentId:recipientId });
     }

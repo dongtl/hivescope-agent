@@ -38,6 +38,6 @@ The current runtime uses one machine and a single SQLite writer. The project act
 
 The runtime manages model, process, tool and storage budgets. Users need not predict bee counts. Multi-machine scheduling, OS-level sandboxing, OCR, built-in web search and general multi-provider support remain unfinished. A thousand-member fixture measures data/projection behavior, not a thousand concurrent live model calls.
 
-Each native model response defaults to a 16384-token allowance, configurable through `HIVE_MODEL_MAX_TOKENS`; the configured provider/model must accept that value. This is distinct from the context window or file-read budgets. A member hitting its output limit remains failed/partial rather than turning a truncated response into complete success.
+Native responses use the official Harness output allowance unless `HIVE_MODEL_MAX_TOKENS` explicitly sets an output limit; the configured provider/model must accept any explicit value. This is distinct from the context window or file-read budgets. A member hitting its output limit remains failed/partial rather than turning a truncated response into complete success.
 
 [Validation](project-workspace-validation.md) · [Conversation context](conversation-context.md) · [Coordination](coordination.md)

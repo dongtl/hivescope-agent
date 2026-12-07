@@ -94,7 +94,7 @@ export function organize(snapshot, actor, kind, p, emit, now) {
     if (p.replyTo && !snapshot.messages.some(m => m.id === p.replyTo && (m.teamId === p.teamId || m.channel === 'all'))) fail('SCOPE_DENIED');
     if(p.recipientIds!==undefined&&(!Array.isArray(p.recipientIds)||p.recipientIds.length>1000||p.recipientIds.some(id=>typeof id!=='string')))fail('INVALID_COMMAND');
     const recipientIds=[...new Set(p.recipientIds||[])];
-    if(recipientIds.some(id=>!snapshot.agents.some(a=>a.id===id&&a.teamId===p.teamId&&!['lost','retired','quarantined','unknown'].includes(a.status))))fail('SCOPE_DENIED','Recipient is outside this team or no longer available');
+    if(recipientIds.some(id=>!snapshot.agents.some(a=>a.id===id&&a.teamId===p.teamId&&!a.observedNative&&!['lost','retired','quarantined','unknown'].includes(a.status))))fail('SCOPE_DENIED','Recipient is outside this team or no longer available');
     const refs=p.materialRefs||[],target=scopeOf(snapshot.teams.find(t=>t.id===p.teamId).scopeId);
     if(actor.kind!=='human'){assertRefs(scopeOf(agent?.scopeId),refs);assertRefs(target,refs);}
     const message = { id: newId('message'), channel, teamId: p.teamId, sender: actor, text: p.text, ...(optionalLocale(p.locale)?{locale:p.locale}:{}), replyTo: p.replyTo || null,...(p.recipientIds!==undefined?{recipientIds}:{}),...(p.materialRefs!==undefined?{materialRefs:structuredClone(refs)}:{}),replyRequested: actor.kind === 'human' && p.replyRequested === true, createdAt: now };

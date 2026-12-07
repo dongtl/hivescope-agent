@@ -1,3 +1,6 @@
+import {settledBusinessStatus} from './team-chat.mjs';
+import {settleNativeMembers} from '../harness/native-members.mjs';
+import {stalledWork} from './work-state.mjs';
 import { newId } from './organization.mjs';
 /** Never kill by persisted PID. Adapter inspection must supply positive stop evidence. */
 export function reconcileExecution(runtime, executionId, options = {}) {
@@ -12,7 +15,7 @@ export function reconcileExecution(runtime, executionId, options = {}) {
 }
 async function recover(runtime, executionId, { adapter = runtime.executor?.adapter, processGate = runtime.executor?.processGate } = {}) {
   const report = { executionId, restored: [], replaced: [], cleaned: [], unknown: [], preservedArtifacts: runtime.snapshot(executionId).artifacts.length };
-  const original = runtime.snapshot(executionId);
+  const original = runtime.snapshot(executionId),childStops=new Map();
   for (const task of original.tasks.filter(t => ['running', 'queued', 'quiescing', 'unknown'].includes(t.status) || (t.status === 'done' && (t.nativeStopConfirmed === false || t.cleanupState === 'unknown')))) {
     if (runtime.executor?.hasActive(executionId, task.id)) continue;
     const agent = original.agents.find(a => a.id === task.ownerId || a.id === task.queuedAgentId);
@@ -27,6 +30,7 @@ async function recover(runtime, executionId, { adapter = runtime.executor?.adapt
     const ref = agent?.sessionRef || (agent ? { adapter: 'deepseek', agentId: agent.id, activationId: agent.activationId, scopeId: agent.scopeId, nativeSessionId: 'hive-' + agent.activationId, homeRef: agent.activationId + '/native' } : null);
     let inspection;
     try { inspection = ref && await adapter?.inspectSession?.(ref, { requestId: task.attemptId }); } catch { inspection = null; }
+    childStops.set(task.id,{agentId:agent?.id,attemptId:task.attemptId,confirmed:inspection?.state==='stopped'});
     const effects = original.toolReceipts.filter(r => r.requestId === task.attemptId && ['started', 'unknown'].includes(r.state));
     const key = JSON.stringify([executionId, task.id]);
     runtime.unaccountedNative ??= new Set();
@@ -97,5 +101,10 @@ async function recover(runtime, executionId, { adapter = runtime.executor?.adapt
       emit('control.recovered', { controlId: control.id, action: control.action, state: control.state });
     }
   });
+  const observed=runtime.read(executionId).agents.filter(a=>a.observedNative&&['working','unknown'].includes(a.status)&&!runtime.executor?.hasActive(executionId,a.taskId));
+  if(observed.length)runtime.update(executionId,{kind:'native.children_reconciled'},s=>{
+    for(const child of observed){const oldTask=original.tasks.find(t=>t.id===child.taskId&&t.attemptId===child.nativeAttemptId),inspection=childStops.get(child.taskId);const confirmed=inspection?.attemptId===child.nativeAttemptId?inspection.confirmed:oldTask?.nativeStopConfirmed===true;settleNativeMembers(s,{agentId:child.nativeRootAgentId,attemptId:child.nativeAttemptId},{confirmed,at:runtime.clock()});}
+  });
+  if(runtime.read(executionId).execution.status==='running'&&(stalledWork(runtime.read(executionId))||settledBusinessStatus(runtime.read(executionId))))runtime.update(executionId,{kind:'execution.status_reconciled'},()=>{});
   return report;
 }

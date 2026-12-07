@@ -1,3 +1,4 @@
+import {observeNativeMember,settleNativeMembers} from '../harness/native-members.mjs';
 import { digest, fail } from './contracts.mjs';
 import { newId } from './organization.mjs';
 import { planDispatch } from './scheduler.mjs';
@@ -55,7 +56,7 @@ export function attachExecutor(runtime, { adapter, models, toolGate, processGate
         if (event.kind === 'message.completed') finalText = String(event.data?.text || '').slice(0, 16000);
         update(executionId, 'worker.activity', (s, emit) => {
           const t = s.tasks.find(t => t.id === taskId);
-          if (current(s, t, fence) && !t.held) emit('worker.activity', { taskId, agentId: agent.id, attemptId: fence.attemptId, activity: event });
+          if (current(s, t, fence) && !t.held) {observeNativeMember(s,{agentId:agent.id,taskId,attemptId:fence.attemptId,nativeSessionId:session.nativeSessionId},event);emit('worker.activity', { taskId, agentId: agent.id, attemptId: fence.attemptId, activity: event });}
         });
         if (event.kind === 'tool.finished') {
           const state = runtime.read(executionId), currentTask = state.tasks.find(t => t.id === taskId);
@@ -88,7 +89,7 @@ export function attachExecutor(runtime, { adapter, models, toolGate, processGate
             const children = s.tasks.filter(t => t.parentTaskId === task.id);
             task.dependencyIds = [...new Set([...task.dependencyIds, ...children.map(c => c.id)])];
             const requests = blockingRequests(s, task);
-            if (failure) { task.status = item.controller.signal.aborted ? 'paused' : 'blocked'; task.reason = failure.code || failure.message; }
+            if (failure) { task.status = item.controller.signal.aborted ? 'paused' : 'blocked'; task.reason = failure.code || failure.message; task.finishReason=failure.finishReason||null; }
             else if (requests.length) { const question = requests.find(r => ['blocked', 'escalated'].includes(r.status)); task.status = question ? 'waiting_human' : 'waiting_collaboration'; task.humanRequestId = question?.id; task.reason = question?.question || 'waiting for a versioned collaboration response'; }
             else if (task.purpose === 'team_chat') settleChat(s, task, finalText, emit, clock());
             else if(task.purpose==='project_coordination')runtime.projects.requests.settle(s,task,emit);
@@ -108,6 +109,7 @@ export function attachExecutor(runtime, { adapter, models, toolGate, processGate
           if (effects.length && task && current(s, task, fence) && task.status !== 'done') { task.status = 'unknown'; task.held = true; task.pendingEffects = effects; }
         }
         if(confirmed&&task&&current(s,task,fence)&&!['done','cancelled','unknown'].includes(task.status))for(const candidate of s.candidates.filter(c=>c.fence.taskId===task.id&&c.status!=='published'))if(candidate.fence.attemptId===task.attemptId)grantCandidateDraft(s,candidate);
+        settleNativeMembers(s,{agentId:assignment.agentId,attemptId:fence?.attemptId},{confirmed,at:clock()});
         emit('task.turn_settled', { taskId, agentId: assignment.agentId, state: task?.status, error: failure?.code || null, finishReason: failure?.finishReason || null, confirmed, response: finalText });
       });
       active.delete(key);
@@ -137,8 +139,21 @@ export function attachExecutor(runtime, { adapter, models, toolGate, processGate
       void runtime.reconcileExecution(execution.id).catch(error => { controller.lastError = error; });
     }
   }
+  function renewOwnedLeases(){
+    const now=clock();
+    for(const item of active.values()){
+      if(!item.fence||item.controller.signal.aborted)continue;
+      const task=runtime.read(item.executionId).tasks.find(t=>t.id===item.assignment.taskId);
+      if(!current(null,task,item.fence)||task.status!=='running'||task.held||task.leaseExpiresAt>now+60000)continue;
+      update(item.executionId,'task.lease_renewed',(s,emit)=>{
+        const owned=s.tasks.find(t=>t.id===item.assignment.taskId);
+        if(current(s,owned,item.fence)&&owned.status==='running'&&!owned.held){owned.leaseExpiresAt=now+Math.max(turnTimeoutMs+60000,180000);emit('task.lease_renewed',{taskId:owned.id,attemptId:item.fence.attemptId});}
+      });
+    }
+  }
   function tick() {
     if (closing || runtime.closing) return;
+    renewOwnedLeases();
     auditOrphans();
     if (runtime.unaccountedNative?.size) return;
     void runtime.projects?.channels.pump();
@@ -146,7 +161,7 @@ export function attachExecutor(runtime, { adapter, models, toolGate, processGate
     const processes = processGate.counts();
     if (processes.active + processes.queued >= processes.limit) return;
     for (const execution of runtime.repository.list('execution')) {
-      if (!['running','paused','completed','cancelled'].includes(execution.status)) continue;
+      if (!['running','paused','completed','cancelled','needs_attention'].includes(execution.status)) continue;
       if(runtime.projects&&runtime.projects.raw(runtime.projects.projectFor('execution',execution.id))?.status!=='active')continue;
       const snapshot = runtime.read(execution.id);
       if(discussionNeedsAdvance(snapshot))update(execution.id,'discussion.advanced',(s,emit)=>advanceDiscussion(s,emit));

@@ -26,11 +26,12 @@ test('pause_one_branch_keeps_other_branch_running and registers without a free m
     const receipt = await f.command('control.pause', { executionId: f.executionId, target: { kind: 'team', id: teams[0].teamId } });
     assert.ok(['requested', 'quiescing'].includes(receipt.result.state));
     assert.equal(models.counts().active, 2, 'registration does not wait for model admission or native stop');
+    assert.equal(f.runtime.read(f.executionId).execution.status,'running','An independently active branch keeps the work running');
     releaseStop(); releaseOther();
     await until(() => f.runtime.snapshot(f.executionId).controls[0].state === 'settled');
     await until(() => f.runtime.snapshot(f.executionId).tasks.find(t => t.id === tasks[1]).status === 'awaiting_submission');
     const s = f.runtime.snapshot(f.executionId);
-    assert.equal(s.tasks.find(t => t.id === tasks[0]).status, 'paused'); assert.equal(s.execution.status, 'running');
+    assert.equal(s.tasks.find(t => t.id === tasks[0]).status, 'paused'); assert.equal(s.execution.status, 'needs_attention','The other branch has now stopped without submitting a delivery');
     assert.equal(s.teams.find(t => t.id === teams[1].teamId).status, 'active');
     assert.ok(!s.tasks.find(t => t.id === tasks[1]).held);
   } finally { releaseStop(); releaseOther(); await executor.close(); gates.close(); models.close(); }

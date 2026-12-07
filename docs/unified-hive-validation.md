@@ -1,5 +1,7 @@
 # 统一蜂巢体验验收
 
+[本轮权限、协作和复杂任务验证](harness-reliability-validation.md)
+
 [English](en/unified-hive-validation.md)
 
 验收日期：2026-12-06。使用隔离数据目录和无界面 Playwright，不使用电脑控制，不对用户已有任务执行恢复、取消或重放。

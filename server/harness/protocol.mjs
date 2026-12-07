@@ -1,5 +1,5 @@
 const types = new Set(['request', 'response', 'activity', 'tool_request', 'tool_response', 'approval_request', 'approval_closed', 'question_request', 'question_closed', 'error']);
-const activityKinds = new Set(['session.opened', 'session.restored', 'session.idle', 'session.interrupted', 'session.failed', 'tool.started', 'tool.finished', 'model.queued', 'model.started', 'model.finished', 'message.completed', 'native.event']);
+const activityKinds = new Set(['session.opened', 'session.restored', 'session.idle', 'session.interrupted', 'session.failed', 'tool.started', 'tool.finished', 'model.queued', 'model.started', 'model.finished', 'message.completed', 'native.event', 'native.child.started', 'native.child.finished']);
 const identifier = (value) => typeof value === 'string' && value.length > 0 && value.length <= 128 && !/[\x00-\x1f]/.test(value);
 const invalid = (code, message) => Object.assign(new Error(message), { code });
 
@@ -19,7 +19,7 @@ export function decodeEnvelope(line) {
 export function sanitizeActivity(value) {
   if (!value || !activityKinds.has(value.kind) || !identifier(value.requestId) || !identifier(value.sessionId) || !Number.isSafeInteger(value.localSeq) || value.localSeq < 1 || !Number.isSafeInteger(value.at) || value.at < 0) return null;
   const data = {};
-  for (const key of ['tool', 'callId', 'state', 'sessionStatus', 'outcome', 'outputRef', 'nativeType', 'errorCode']) {
+  for (const key of ['tool', 'callId', 'state', 'sessionStatus', 'outcome', 'outputRef', 'nativeType', 'errorCode', 'childSessionId', 'parentSessionId', 'originSessionId', 'name']) {
     const field = value.data?.[key];
     if (identifier(field)) data[key] = field;
   }

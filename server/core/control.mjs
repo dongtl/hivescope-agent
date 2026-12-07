@@ -3,7 +3,7 @@ import { authenticate, authority, descendant, newId } from './organization.mjs';
 import { validateRefs, assertRefs } from './scopes.mjs';
 import {candidateDraftReady,candidateProducer,validateProvisionalInputs} from './provisional.mjs';
 import {sameRef} from './scopes.mjs';
-import { businessComplete } from './team-chat.mjs';
+import { businessComplete, settledBusinessStatus } from './team-chat.mjs';
 const system = { kind: 'system', id: 'control', scopeId: 'system' };
 export function selectedTasks(snapshot, target) {
   if (!target || !['execution', 'team', 'task', 'tasks'].includes(target.kind)) fail('INVALID_TARGET');
@@ -65,10 +65,10 @@ export async function requestControl(runtime, { executionId, target, action, com
       for (const task of selected) {
         if (task.status === 'cancelled') continue;
         task.holds = (task.holds || []).filter(id => !matching.includes(id)); task.held = Boolean(task.holds.length);
-        if (!task.held && ['paused', 'blocked'].includes(task.status)) task.status = task.resumeStatus === 'waiting_human' ? 'waiting_human' : task.dependencyIds.length ? 'waiting_dependencies' : 'ready';
+        if (!task.held && ['paused', 'blocked', 'awaiting_submission'].includes(task.status)) task.status = task.resumeStatus === 'waiting_human' ? 'waiting_human' : task.dependencyIds.length ? 'waiting_dependencies' : 'ready';
       }
       for (const team of s.teams) { team.holds = (team.holds || []).filter(id => !matching.includes(id)); if (!team.holds.length && team.status === 'paused') team.status = 'active'; }
-      if (target.kind === 'execution') s.execution.status = 'running';
+      if (target.kind === 'execution') s.execution.status = settledBusinessStatus(s)||'running';
       s.controls.push({ id: controlId, target, action, state: 'settled', taskIds: selected.map(t => t.id), createdAt: runtime.clock() });
       emit('control.resumed', { controlId, target, taskIds: selected.map(t => t.id) }); return { controlId, state: 'settled' };
     }

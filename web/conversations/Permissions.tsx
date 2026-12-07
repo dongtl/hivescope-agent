@@ -28,7 +28,7 @@ export function PermissionMenu({conversationId,settings,ensure,refresh,onLocal,l
    <strong>{tr('Harness permissions')}</strong><p>{tr('Applies to this conversation and its swarm. Changing permissions stops the current reply and pauses running work.')}</p>
    {options.map(option=><button key={option.value} role="menuitemradio" aria-checked={settings?.preset===option.value} disabled={working||state==='changing'} onClick={()=>void change(option.value)}><ShieldCheck size={16}/><span><b>{presetName(option.value)}</b><small>{presetDetail(option.value)}</small></span>{settings?.preset===option.value&&<Check size={15}/>}</button>)}
    <div className="hs-permission-receipt" role="status">{state==='blocked'?tr('Harness has not confirmed this change. Review the error, then retry a preset.'):settings?.applied?.verified?tr('Confirmed by Harness'):tr('Default preset; confirmed by Harness before the next reply.')}</div>
-   <p>{tr('Local connection grants still control command access and writing changes back to original files.')}</p><button role="menuitem" onClick={()=>{setOpen(false);onLocal();}}>{tr('Manage local connection grants')}</button>
+   <p>{tr('Full access enables commands in your connected projects. Shared project bounds and original-file writeback remain separately controlled.')}</p><button role="menuitem" onClick={()=>{setOpen(false);onLocal();}}>{tr('Manage local connection grants')}</button>
    {!!settings?.errorCode&&<small>{settings.errorCode}</small>}{error&&<p className="hs-permission-error" role="alert">{systemText(error)}</p>}
   </div>}
  </div>;

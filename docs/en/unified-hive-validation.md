@@ -1,5 +1,7 @@
 # Unified hive validation
 
+[Latest permission, collaboration and complex-task validation](harness-reliability-validation.md)
+
 [简体中文](../unified-hive-validation.md)
 
 Validation date: 2026-12-06. Tests use isolated data and headless Playwright, with no computer control or recovery/cancellation/replay of the user's existing tasks.

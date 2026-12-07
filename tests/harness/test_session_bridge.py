@@ -56,6 +56,12 @@ class BridgeTests(unittest.TestCase):
         self.events = []
         self.bridge = self.module.SessionBridge(emit=self.events.append, harness_factory=FakeHarness)
 
+    def test_successful_owned_sdk_close_confirms_teardown_when_sdk_already_cleared_its_process_handle(self):
+        closed = []
+        self.bridge.harness = SimpleNamespace(client=SimpleNamespace(_proc=None), close=lambda: closed.append(True))
+        self.assertTrue(self.bridge.close_owned())
+        self.assertEqual(closed, [True])
+
     def call(self, call_id, op, **payload):
         self.bridge.handle({'v': 1, 'id': call_id, 'type': 'request', 'payload': {'op': op, **payload}})
 
@@ -108,6 +114,18 @@ class BridgeTests(unittest.TestCase):
         self.assertEqual(activity[0]['data'], {'nativeType': 'tool/call', 'nativeSeq': 4})
         self.assertNotIn('private-', str(activity))
         self.call('close', 'close')
+
+    def test_preserves_official_child_lifecycle_and_child_session_origin(self):
+        self.bridge.native_id = 'native-root'
+        self.bridge.notification('wire', 'logical', SimpleNamespace(method='subagent.started', payload={'parentSessionId': 'native-root', 'childSessionId': 'native-child', 'name': 'reader', 'prompt': 'private-body'}))
+        self.bridge.notification('wire', 'logical', SimpleNamespace(method='subagent.finished', payload={'parentSessionId': 'native-root', 'childSessionId': 'native-child', 'status': 'completed'}))
+        activity = [e['payload'] for e in self.events if e['type'] == 'activity']
+        self.assertEqual(activity[0]['kind'], 'native.child.started')
+        self.assertEqual(activity[0]['data']['childSessionId'], 'native-child')
+        self.assertEqual(activity[0]['data']['parentSessionId'], 'native-root')
+        self.assertEqual(activity[1]['kind'], 'native.child.finished')
+        self.assertEqual(activity[1]['data']['state'], 'completed')
+        self.assertNotIn('private-body', str(activity))
 
     def test_stdin_eof_closes_owned_sdk_and_records_positive_stop_evidence(self):
         root = Path(__file__).resolve().parents[2] / 'data'

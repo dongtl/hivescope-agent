@@ -4,11 +4,11 @@ import {digest,fail} from '../core/contracts.mjs';
 export class ProjectConnections{
  constructor(projects){this.projects=projects;projects.coordinator.conversations.local.projectConnections=this;}
  get(projectId,id){const c=this.projects.state(projectId).connections.find(c=>c.id===id);if(!c)fail('SCOPE_DENIED');return c;}
- source(grant){const p=this.projects,local=p.coordinator.conversations.local,c=local.get(grant.conversationId,grant.connectionId);if(c.status!=='active'||grant.status!=='active')fail('LOCAL_CONNECTION_REVOKED');p.assertMember(grant.projectId,'conversation',grant.conversationId);return c;}
+ source(grant){const p=this.projects,local=p.coordinator.conversations.local,c=local.get(grant.conversationId,grant.connectionId,{configured:true});if(c.status!=='active'||grant.status!=='active')fail('LOCAL_CONNECTION_REVOKED');p.assertMember(grant.projectId,'conversation',grant.conversationId);return c;}
  share(projectId,input){
   const p=this.projects;p.assertMember(projectId,'conversation',input.conversationId);
   return p.mutate(projectId,{clientId:input.clientId,kind:'project.connection_shared',payload:input},(s,emit)=>{
-   const local=p.coordinator.conversations.local,c=local.get(input.conversationId,input.connectionId);if(c.status!=='active'||c.projectConnectionId)fail('SCOPE_DENIED');
+   const local=p.coordinator.conversations.local,c=local.get(input.conversationId,input.connectionId,{configured:true});if(c.status!=='active'||c.projectConnectionId)fail('SCOPE_DENIED');
    const id='pc_'+digest([projectId,c.id,c.manifestRef]).slice(0,28),prior=s.connections.find(c=>c.id===id);if(prior?.status==='active')return prior;
    const mode=input.mode||c.mode,allowCommands=input.allowCommands===true,autoApply=input.autoApply===true;if(!['read','write'].includes(mode)||mode==='write'&&c.mode!=='write'||allowCommands&&!c.allowCommands||autoApply&&!c.autoApply)fail('SCOPE_DENIED');
    const value={id,projectId,conversationId:c.conversationId,connectionId:c.id,name:c.path.split(/[\\/]/).pop(),status:'active',grantVersion:(prior?.grantVersion||0)+1,manifestRef:c.manifestRef,snapshotDigest:c.snapshotDigest,mode,allowCommands,autoApply,createdAt:Date.now()};

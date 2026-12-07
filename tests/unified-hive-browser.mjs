@@ -41,7 +41,7 @@ try{
  await page.locator('[data-group-message="'+original.id+'"]').getByRole('button',{name:'Inspect message evidence',exact:true}).click();await page.getByRole('button',{name:'Open original message',exact:true}).waitFor();
  const eventSeq=Number(await page.locator('[data-event-detail]').getAttribute('data-event-detail'));
  await page.locator('.hs-log-detail').getByRole('button',{name:'Replay this event',exact:true}).click();await page.waitForFunction(seq=>document.querySelector('[data-cursor]')?.getAttribute('data-cursor')===String(seq),eventSeq);
- assert.equal(await page.getByRole('button',{name:'Pause work',exact:true}).isDisabled(),true);
+ assert.equal(await page.getByLabel('Actual work progress',{exact:true}).getByRole('button',{name:/^(Pause|Resume) work$/}).isDisabled(),true);
  await page.getByRole('button',{name:'Return to live',exact:true}).first().click();await clickWorkTab(page,{name:'Team chat',exact:true});
  assert.equal(await page.getByLabel('Message the current channel',{exact:true}).inputValue(),'Team draft remains while inspecting');
  await page.screenshot({path:join(folder,'navigation-wide.png'),animations:'disabled'});assert.deepEqual(errors,[]);

@@ -31,3 +31,5 @@ HiveScope 调度的团队成员各自拥有 SDK 根会话，审批会回到所�
 参考：[官方权限预设](https://github.com/deepseek-ai/deepseek-harness/blob/master/packages/interaction/permission-presets/README.md)、[审批协议](https://github.com/deepseek-ai/deepseek-harness/blob/master/docs/subsystems/approval.md)、[沙箱策略](https://github.com/deepseek-ai/deepseek-harness/blob/ddac96760b6edf8fa0fe17cbdcf0b512f4c12b2c/packages/sandbox/sandbox-policy/README.md)、[SDK 接口](https://github.com/deepseek-ai/deepseek-harness/blob/master/packages/sdk/server/README.md)。
 
 2026-12-05 原入口验收：更新后的本地服务通过了额外的真实模型浏览器流程，使用 2 次模型请求。普通只读对话产生原生审批，界面批准前目标文件不存在，批准后文件内容符合预期。权限回执和页面在 1440、1024、390 像素窗口下均完成检查；临时对话已移入回收站，原有可见对话 ID 保持不变。源码发布检查通过；SDK/runtime 的 24 个发行文件摘要全部匹配。完整回归通过 437 项 Node 测试、9 项 Python 桥接测试和 13 组隔离浏览器用例。
+
+2026-12-06 权限接线修正：当前对话自有连接在取得匹配预设和版本的官方完全访问回执后，命令执行立即使用该有效权限，不再被旧的命令开关拦截。原来的连接开关仍保留，切回其他预设时重新生效；不会自动开启原文件写回，也不会把此权限传递给借用连接的其他对话。

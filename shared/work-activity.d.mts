@@ -1,5 +1,5 @@
 export interface ActivityObservation { requestId?:string;at:number;lastKind:string;modelActive:boolean;logicalModelActive?:boolean;tool:string|null;modelCalls:Record<string,{at:number}>;modelQueue:Record<string,{at:number}>;toolCalls:Record<string,{at:number;tool:string}>; }
-export type ActivityPhase = 'idle'|'queued'|'model'|'tool'|'waiting_team'|'waiting_human'|'recovering'|'paused'|'stopping'|'unknown'|'completed'|'failed';
+export type ActivityPhase = 'idle'|'queued'|'model'|'tool'|'waiting_team'|'waiting_human'|'recovering'|'paused'|'stopping'|'unknown'|'completed'|'failed'|'blocked';
 export interface ActivityDetail {phase:ActivityPhase;reason:string;lastProgressAt:number;startedAt?:number;stale:boolean;modelRequests:number|null;queuedMessages?:number;continuingWorkCount?:number;messageId?:string;operation?:{tool?:string;at?:number};}
 export interface WorkActivity extends ActivityDetail {registered:number;working:number|null;models:number|null;tools:number|null;queued:number|null;waiting:number;attention:number;retired:number;lost:number;coverage:string;}
 export function observeActivity(previous:Partial<ActivityObservation>|undefined,event:{kind:string;at:number;requestId?:string;data?:Record<string,unknown>}):ActivityObservation;

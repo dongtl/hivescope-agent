@@ -22,3 +22,6 @@ data export-ignore
 node_modules export-ignore
 .venv export-ignore
 dist export-ignore
+
+# Exact-byte audit inputs are hashed by the independent checker on every platform.
+tests/fixtures/order-audit/input/* -text whitespace=cr-at-eol

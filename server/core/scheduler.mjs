@@ -22,26 +22,29 @@ export function inputLineageReady(snapshot, task, inputs = task.inputs) {
 export function dependencyReady(task, tasks) {
   return task.dependencyIds.every(id => tasks.some(t => t.id === id && t.status === 'done' && t.outputVerified !== false));
 }
+export function taskDispatchReadiness(snapshot,task,reserved=new Set()) {
+ let reason='independent work is ready';
+ const scope=snapshot.scopes.find(s=>s.id===task.scopeId),team=snapshot.teams.find(t=>t.id===task.teamId);
+ let ready=!task.held&&(team?.status==='active'||(team&&['team_chat','project_coordination'].includes(task.purpose)))&&draftDependenciesReady(snapshot,task);
+ if(!ready)reason=task.held?'paused branch':'waiting for dependencies or team';
+ try{assertRefs(scope,effectiveInputs(snapshot,task));if(task.capabilities.some(c=>!scope.toolIds.includes(c))){ready=false;reason='required tool is outside grant';}}
+ catch{ready=false;reason='dependency material is missing a shared grant';}
+ if(task.purpose!=='team_chat'&&!inputLineageReady(snapshot,task,effectiveInputs(snapshot,task))){ready=false;reason='consumed material producer changed; waiting for a newly shared version';}
+ if(snapshot.toolReceipts.some(r=>['started','unknown'].includes(r.state)&&r.requestId===task.attemptId)){ready=false;reason='tool effects require reconciliation';}
+ const agent=snapshot.agents.find(a=>!a.observedNative&&a.status==='idle'&&a.scopeId===task.scopeId&&!reserved.has(a.id)&&(!task.preferredAgentId||task.preferredAgentId===a.id)&&task.capabilities.every(c=>a.capabilities?.includes(c)));
+ if(task.preferredAgentId&&!agent){ready=false;reason='waiting for assigned member';}
+ return {ready,reason,agent};
+}
 export function planDispatch(snapshot, resources, now) {
-  if (!['running', 'paused', 'completed', 'cancelled'].includes(snapshot.execution.status)) return [];
+  if (!['running', 'paused', 'completed', 'cancelled', 'needs_attention'].includes(snapshot.execution.status)) return [];
   const decisions = [], reserved = new Set();
-  const unresolvedInputs = new Set(snapshot.toolReceipts.filter(r => ['started', 'unknown'].includes(r.state)).map(r => r.requestId));
   let available = Math.max(0, resources.processes.limit - resources.processes.active - resources.processes.queued);
   let lastOrganizationAt = snapshot.execution.lastOrganizationAt ?? -Infinity;
   for (const task of snapshot.tasks) {
     if (!['ready', 'waiting_dependencies'].includes(task.status)) continue;
     if (snapshot.execution.status !== 'running' && !['team_chat','project_coordination'].includes(task.purpose)) continue;
-    let reason = 'independent work is ready';
-    const scope = snapshot.scopes.find(s => s.id === task.scopeId), team = snapshot.teams.find(t => t.id === task.teamId);
-    let ready = !task.held && (team?.status === 'active' || (team && ['team_chat','project_coordination'].includes(task.purpose))) && draftDependenciesReady(snapshot,task);
-    if (!ready) reason = task.held ? 'paused branch' : 'waiting for dependencies or team';
-    try { assertRefs(scope, effectiveInputs(snapshot, task)); if (task.capabilities.some(c => !scope.toolIds.includes(c))) { ready = false; reason = 'required tool is outside grant'; } }
-    catch { ready = false; reason = 'dependency material is missing a shared grant'; }
-    if (task.purpose !== 'team_chat' && !inputLineageReady(snapshot, task, effectiveInputs(snapshot, task))) { ready = false; reason = 'consumed material producer changed; waiting for a newly shared version'; }
-    if (unresolvedInputs.has(task.attemptId)) { ready = false; reason = 'tool effects require reconciliation'; }
-    if (!ready) { decisions.push({ reason, workIds: [task.id], resourceObservation: resources, policyVersion: 'ready-v1', resultingChange: { dispatch: false } }); continue; }
-    const agent = snapshot.agents.find(a => a.status === 'idle' && a.scopeId === task.scopeId && !reserved.has(a.id) && (!task.preferredAgentId || task.preferredAgentId === a.id) && task.capabilities.every(c => a.capabilities.includes(c)));
-    if (task.preferredAgentId && !agent) { decisions.push({ reason: 'waiting for assigned member', workIds: [task.id], resourceObservation: resources, policyVersion: 'ready-v1', resultingChange: { dispatch: false } }); continue; }
+    const {ready,reason,agent}=taskDispatchReadiness(snapshot,task,reserved);
+    if(!ready){decisions.push({reason,workIds:[task.id],resourceObservation:resources,policyVersion:'ready-v1',resultingChange:{dispatch:false}});continue;}
     const createAgent = !agent;
     if (!available || (createAgent && now - lastOrganizationAt < 2000)) {
       decisions.push({ reason: !available ? 'process admission is full' : 'organization cooldown', workIds: [task.id], resourceObservation: resources, policyVersion: 'ready-v1', resultingChange: { dispatch: false } }); continue;

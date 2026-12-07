@@ -33,7 +33,7 @@ export class ConversationPermissions {
  };}
  catalog(id,catalog){if(JSON.stringify(this.persistence.load(id).conversation.permissionCatalog)===JSON.stringify(catalog))return;this.persistence.mutate(id,'permissions.catalog',(s,emit)=>{s.conversation.permissionCatalog=structuredClone(catalog);emit('permissions.catalog',{count:catalog.options.length});});}
  applied(context,receipt){
-  this.assertContext(context);this.persistence.mutate(context.conversationId,'permissions.confirmed',(s,emit)=>{
+  this.assertContext(context);if(receipt.verified!==true||receipt.preset!==context.preset)fail('PERMISSION_NOT_CONFIRMED');this.persistence.mutate(context.conversationId,'permissions.confirmed',(s,emit)=>{
    const confirmed={...identity(context),preset:receipt.preset,verified:receipt.verified===true,profile:receipt.profile,workingDirectory:receipt.workingDirectory,events:receipt.events||[],at:Date.now()};
    s.conversation.permissionSessions||={};s.conversation.permissionSessions[context.activationId]=confirmed;
    if(!context.executionId)s.conversation.permissions={...defaults,...s.conversation.permissions,applied:confirmed};

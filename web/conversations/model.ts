@@ -29,6 +29,8 @@ export interface LocalConnection {
     status: string;
     mode: 'read' | 'write';
     allowCommands: boolean;
+    configuredAllowCommands?: boolean;
+    commandAuthority?: 'harness' | 'connection';
     autoApply: boolean;
     excludes: string[];
     fileCount: number;
@@ -114,6 +116,10 @@ export interface Agent {
     id: string;
     name: string;
     role: string;
+    observedNative?: boolean;
+    nativeSessionId?: string;
+    nativeStatus?: string;
+    parentAgentId?: string;
     teamId: string;
     status: string;
     taskId?: string;
@@ -134,6 +140,7 @@ export interface Task {
     purpose?: string;
     chatMessageId?: string;
     humanRequestId?: string;
+    finishReason?: string;
     nativeStopConfirmed?: boolean;
     held?: boolean;
     reason?: string;
@@ -362,7 +369,7 @@ export const statusName = (status: string) => names[status] || status;
 export function reasonName(reason?: string) {
     if (!reason)
         return '';
-    const labels: Record<string, string> = { NATIVE_TURN_FAILED: tr("This model turn failed. Inspect it before continuing."), CAPABILITY_NOT_READY: tr("The model environment has not passed capability checks"), MODEL_BUDGET_EXHAUSTED: tr("The model request budget is exhausted"), RECONCILE_REQUIRED: tr("The previous operation still needs reconciliation"), 'native response is not a verified delivery': tr("The model replied but has not submitted verifiable files"), 'waiting for delegated work': tr("Awaiting delivery of delegated work"), 'waiting for a versioned collaboration response': tr("Awaiting an actual response from another team"), 'dependent outputs are ready; a verified delivery is still required': tr("Subtasks delivered; the final result still needs assembly and review"), 'same dependency evidence produced no delivery in three turns': tr("Three turns with unchanged sources produced no delivery; adjustment required"), 'dependency material is missing a shared grant': tr("Awaiting a shared grant for the required sources") };
+    const labels: Record<string, string> = { NATIVE_TURN_FAILED: tr("This model turn failed. Inspect it before continuing."), NATIVE_TIMEOUT: tr("The native turn reached its explicitly configured time limit."), DELIVERY_NOT_SUBMITTED: tr("The model replied but has not submitted verifiable files"), CAPABILITY_NOT_READY: tr("The model environment has not passed capability checks"), MODEL_BUDGET_EXHAUSTED: tr("The model request budget is exhausted"), RECONCILE_REQUIRED: tr("The previous operation still needs reconciliation"), 'native response is not a verified delivery': tr("The model replied but has not submitted verifiable files"), 'waiting for delegated work': tr("Awaiting delivery of delegated work"), 'waiting for a versioned collaboration response': tr("Awaiting an actual response from another team"), 'dependent outputs are ready; a verified delivery is still required': tr("Subtasks delivered; the final result still needs assembly and review"), 'same dependency evidence produced no delivery in three turns': tr("Three turns with unchanged sources produced no delivery; adjustment required"), 'dependency material is missing a shared grant': tr("Awaiting a shared grant for the required sources") };
     return labels[reason] || reason;
 }
 export class ApiError extends Error {

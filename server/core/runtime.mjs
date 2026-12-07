@@ -1,4 +1,6 @@
 import {optionalLocale} from '../i18n.mjs';
+import {reconcileDependencyGrants} from './dependency-grants.mjs';
+import {reconcileWorkState} from './work-state.mjs';
 import { EventEmitter } from 'node:events';
 import { digest, fail, required, stream } from './contracts.mjs';
 import { newId, authenticate, organize, descendant } from './organization.mjs';
@@ -50,7 +52,7 @@ export class Runtime extends EventEmitter {
   leaseTask({ executionId, taskId, agentId, now = this.clock(), leaseMs = 240000 }) {
     return this.update(executionId, { kind: 'task.leased', payload: { taskId, agentId, now } }, (s, emit) => {
       const task = s.tasks.find(t => t.id === taskId), agent = s.agents.find(a => a.id === agentId);
-      if (!task || !['ready', 'waiting_dependencies', 'queued'].includes(task.status) || (task.status === 'queued' && task.queuedAgentId !== agentId) || task.held || (s.execution.status !== 'running' && !(['team_chat','project_coordination'].includes(task.purpose) && ['paused', 'completed', 'cancelled'].includes(s.execution.status))) || !draftDependenciesReady(s,task)) fail('TASK_NOT_READY');
+      if (!task || !['ready', 'waiting_dependencies', 'queued'].includes(task.status) || (task.status === 'queued' && task.queuedAgentId !== agentId) || task.held || (s.execution.status !== 'running' && !(['team_chat','project_coordination'].includes(task.purpose) && ['paused', 'completed', 'cancelled','needs_attention'].includes(s.execution.status))) || !draftDependenciesReady(s,task)) fail('TASK_NOT_READY');
       if(task.contextRevoked)fail('CONTEXT_REVOKED');if(this.projects){this.projects.assertActive(this.projects.projectFor('execution',executionId));this.projects.materials.assertExecution(s,task);}
       if (!agent || !['idle', 'queued'].includes(agent.status) || agent.scopeId !== task.scopeId || task.capabilities.some(c => !agent.capabilities.includes(c))) fail('SCOPE_DENIED');
       const inputs = effectiveInputs(s, task);
@@ -104,6 +106,7 @@ export class Runtime extends EventEmitter {
     authenticate(before, actor);
     const emit = (eventKind, data) => events.push({ streamId: s, kind: eventKind, actor, data, timestamp: this.clock() });
     const result = mutate(next, emit);
+    if(kind!=='worker.activity'&&kind!=='session.opened'&&kind!=='session.checkpointed'){reconcileDependencyGrants(next,emit);reconcileWorkState(next,emit,this.clock());}
     if (!events.length) emit(kind, result ?? {});
     const changes = draft.collect().filter(({ old, value }) => JSON.stringify(old) !== JSON.stringify(value)).map(({ kind, old, value }) => ({ streamId: s, kind, id: (value || old).id, version: (old?.version || 0) + 1, body: value }));
     return this.repository.commit({ scopeId: actor.scopeId, commandId, requestDigest, expected: { [s]: before.headSeq }, events, changes, result });

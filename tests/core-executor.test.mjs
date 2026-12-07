@@ -106,3 +106,12 @@ test('actual adapter startup with unconfirmed native cleanup retains both admiss
   }
   assert.ifError(closeFailure);
 });
+
+
+test('owned_long_native_work_keeps_its_fence_live_without_changing_official_execution',async t=>{
+ let now=1000,release;const f=await startFixture(t,{clock:()=>now}),models=new ModelGate(1),gates=createResourceGates({models});const held=new Promise(resolve=>release=resolve);
+ const adapter=adapterFor(async function*(){await held;yield {kind:'message.completed',data:{text:'long native work ended'}};});
+ const executor=attachExecutor(f.runtime,{adapter,models,processGate:gates.processes,toolGate:gates.tools,clock:()=>now,pollMs:5});
+ try{await executor.start();await until(()=>f.runtime.read(f.executionId).tasks[0].status==='running');const fence=[...executor.active.values()][0].fence;now=500000;await sleep(40);assert.ok(f.runtime.read(f.executionId).tasks[0].leaseExpiresAt>now,'A still-owned native operation must not become stale because the app used a short turn lease');f.runtime.assertFence(f.runtime.read(f.executionId),fence);}
+ finally{release();await executor.close();gates.close();models.close();}
+});

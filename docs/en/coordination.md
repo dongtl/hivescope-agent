@@ -82,3 +82,5 @@ node scripts/verify-autonomy.mjs
 ```
 
 These commands require model configuration and spend quota. Local results remain in `data/benchmarks/`. Outputs/paths/duration can vary; verification checks actual logs and does not invent cooperation. That historical round had 34 tests for recovery, coordination, private inputs, revisions, transfer, lending, idempotency, stale decisions, backpressure, persistence and replay. A real-subprocess preset-rule test exercised 128 business tasks/128 reviews and one coordinator exit; it tests scheduling, not model quality. `tests/autonomy-browser.mjs` covers real-run presentation, mobile, decisions, goal changes and chat links.
+
+Sibling dependencies explicitly declared by the same coordinator receive only their exact independently verified artifact versions after those outputs return to that coordinator. The runtime records `scope.dependency_inputs`. Raw sources and private chats are not included. A newer publication does not replace a pinned historical dependency. Unrelated peer sharing retains its accepted-request and explicit-grant flow.

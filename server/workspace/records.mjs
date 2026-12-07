@@ -33,7 +33,7 @@ export class WorkspaceRecords {
   }
   assertExecutionQuiet(id) {
     const runtime=this.coordinator.core,s=runtime.read(id);
-    if(!['completed','cancelled','failed','paused'].includes(s.execution.status))fail('RECORD_BUSY','这项工作仍在运行，请先暂停或停止工作，再删除记录。');
+    if(!['completed','cancelled','failed','paused','needs_attention'].includes(s.execution.status))fail('RECORD_BUSY','这项工作仍在运行，请先暂停或停止工作，再删除记录。');
     if(chatNeeded(s).length||s.tasks.some(t=>t.purpose==='team_chat'&&t.status==='ready'))fail('RECORD_BUSY','组内还有待回复的消息，请等待回复完成，或先暂停这项沟通并等待结算。');
     if(s.controls.some(c=>c.state!=='settled')||s.toolReceipts.some(r=>['started','unknown'].includes(r.state))||s.tasks.some(t=>['running','queued','quiescing','unknown'].includes(t.status)||runtime.executor?.hasActive(id,t.id)||runtime.executor?.hasQuarantined(id,t.id)))fail('RECORD_BUSY','这项工作尚有在途操作或待核实的结果，请等操作结算后再删除。');
   }
