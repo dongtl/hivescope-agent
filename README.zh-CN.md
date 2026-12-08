@@ -4,6 +4,14 @@
 
 由持续对话驱动的多智能体运行框架，以及可观察、审阅和干预团队协作的本机工作台。
 
+## 项目定位与应用边界
+
+HiveScope Agent 是一个面向场景化开发的通用多智能体／蜂群协作基础框架，目前处于 **Alpha 阶段**。项目重点探索任务组织、团队协作、上下文隔离与共享、工具执行、人机协同、交付验收及过程可视化，为开发者研究协作机制、验证业务流程和构建领域 Agent 应用提供基础。
+
+实际应用需要结合具体场景进行适配，包括领域知识与数据接入、专用工具集成、任务与团队组织方式、业务验收标准，以及人工介入策略。应用效果取决于这些设计与业务需求的匹配程度，增加智能体数量本身并不保证更好的结果。
+
+当前版本适合技术探索、原型验证和定制开发。面向生产使用，仍需根据实际部署环境、数据敏感度和任务负载，进一步完善权限隔离、资源与成本控制、监控运维，并开展场景评测及长时间运行验证。已有测试覆盖特定环境与约定条件下的行为，项目整体的工程成熟度仍在持续完善。
+
 **Harness 集成说明：** HiveScope Agent 当前使用 [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) SDK 承载原生智能体会话、上下文与历史管理，以及经过范围授权的工具执行。本项目实现外围的跨团队协作调度、版本化交付与验收、恢复机制和可视化工作台。本项目独立维护，不声称与 DeepSeek 存在官方隶属、合作或背书关系。
 
 DeepSeek Harness 自有代码继续适用其 [MIT 许可证](https://github.com/deepseek-ai/deepseek-harness/blob/master/LICENSE)，原版权及许可声明已保留。HiveScope Agent 的许可只覆盖作者有权授予的权利，不限制他人单独使用 DeepSeek Harness，也不替代其他组件或模型服务的条款。具体见[第三方声明及运行时边界](THIRD_PARTY_NOTICES.zh-CN.md)；对名称的描述性使用遵循上游[品牌规范](https://github.com/deepseek-ai/deepseek-harness/blob/master/BRAND_GUIDELINES.zh.md)。

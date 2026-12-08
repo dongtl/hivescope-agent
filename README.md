@@ -4,6 +4,14 @@
 
 A conversation-driven multi-agent runtime and local workbench for observing, reviewing and intervening in team collaboration.
 
+## Project scope and maturity
+
+HiveScope Agent is a general-purpose multi-agent collaboration framework for scenario-specific development, currently in **Alpha**. It explores task organization, team coordination, context isolation and sharing, tool execution, human intervention, delivery verification and observability. It provides a foundation for studying collaboration mechanisms, validating workflows and building domain-specific agent applications.
+
+Practical applications require adaptation to their intended use cases, including domain knowledge and data, specialized tools, task and team structures, business acceptance criteria and human oversight. Results depend on how well these choices fit the problem; adding more agents does not inherently improve outcomes.
+
+The current release is suitable for experimentation, prototyping and custom development. Production adoption requires further work on permission isolation, resource and cost controls, monitoring and operations, together with scenario-specific evaluation and sustained testing under realistic workloads. Existing tests cover defined environments and conditions. The framework’s overall engineering maturity continues to evolve.
+
 **Harness integration.** HiveScope Agent currently uses the [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) SDK for native agent sessions, context/history management and scoped tool execution. HiveScope Agent implements the surrounding cross-team coordination, versioned delivery and acceptance, recovery, and visualization. This is an independently maintained project; no official affiliation, partnership or endorsement by DeepSeek is claimed.
 
 DeepSeek Harness's own code remains under its [MIT license](https://github.com/deepseek-ai/deepseek-harness/blob/master/LICENSE), with its copyright and permission notices preserved. HiveScope Agent's licensing covers only rights its author can grant; it does not restrict standalone use of DeepSeek Harness or replace third-party/model-service terms. See [third-party notices and runtime limitations](THIRD_PARTY_NOTICES.md). Descriptive use of the name follows the upstream [brand guidelines](https://github.com/deepseek-ai/deepseek-harness/blob/master/BRAND_GUIDELINES.md).
